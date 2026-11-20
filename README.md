@@ -24,8 +24,8 @@ Helmut Podhaisky · [Erika Roldan](https://www.erikaroldan.net/) · Günter Rote
 Maximilian Brömme · Matthes Norden · Maximilian Prietzel · Daniel Yu ·
 Mykhailo Lyader**
 
-Paper: on arXiv soon; the arXiv link and the journal reference will appear
-here once available.
+Preprint: [arXiv:2611.16883](https://arxiv.org/abs/2611.16883); the journal
+reference will appear here once available.
 
 The labs, one per result:
 
@@ -34,15 +34,9 @@ The labs, one per result:
   walls found so far for hexacubes (1331) and heptacubes (25872) show how
   far larger pieces go.
   Build walls freely or wrap a given room, cut them open, spread them apart,
-  and lift the wall away to hold the room alone. Each step (4 to 7 cubes in a
-  piece) shows its own walls in a frame above its pieces (step 5 has three walls
-  of volume 52), steps 4 to 6 list their pieces (step 6: all 166 hexacubes), each
-  framed by its class: flat (the tetrominoes and pentominoes carry their letters),
-  3D and its own mirror image, or 3D with a mirror twin, which its bubble names.
+  and lift the wall away to hold the room alone.
   `cube-lab/?wall=52` opens the wall of 52 at once (`?wall=1331` and
-  `?wall=25872` the other two). One button (key L) shrinks the pieces a little
-  to tell them apart, makes them see-through (the room they shut in stays a solid
-  inside), or both.
+  `?wall=25872` the other two).
   Printable pieces: [cube-lab/print/](cube-lab/print/).
 - **Hexomino lab** ([hexomino-lab/](hexomino-lab/)): the largest fence the
   35 hexominoes can build encloses 1597 cells. Build your own, reveal the
@@ -142,8 +136,13 @@ its authors in its tooltip. Interactive labs developed by Dr. Erika Roldan ·
 ## Run locally
 
 Serve the folder with any static file server (for example
-`python3 -m http.server`) and open `hub/`. The tests, from the repository
-root, with the server running on port 8000 where a base address is asked:
+`python3 -m http.server`) and open `hub/`.
+
+<details>
+<summary>The tests</summary>
+
+From the repository root, with the server running on port 8000 where a base
+address is asked:
 
 - unit tests: `node cube-lab/test/geometry.test.js`,
   `node hexomino-lab/test/fence-math.test.js`,
@@ -182,6 +181,8 @@ root, with the server running on port 8000 where a base address is asked:
 - before a release, with `git fetch origin` done: `python3 test/cache_tags.py` (every asset changed since the live
   branch carries a new `?v=` tag in the pages that load it)
 
+</details>
+
 ## Citation
 
 If you use these labs, please cite the paper they accompany and, optionally,
@@ -189,7 +190,8 @@ this repository. A machine-readable entry is in [`CITATION.cff`](CITATION.cff).
 
 > Langlois-Rémillard, A., Müßig, M. N., Podhaisky, H., Roldan, E., Rote, G.,
 > Brömme, M., Norden, M., Prietzel, M., Yu, D. & Lyader, M. (2026).
-> *Optimal Polyomino Fences.* In preparation.
+> *Optimal Polyomino Fences.* arXiv:2611.16883.
+> <https://arxiv.org/abs/2611.16883>
 
 The labs themselves:
 
@@ -226,7 +228,8 @@ An English version of the 2025 paper is available on arXiv:
 
 The code of these labs is released under the [MIT License](LICENSE).
 
-### Third-party components
+<details>
+<summary>Third-party components, with their own licences</summary>
 
 These components keep their own licences; see the licence file in each
 folder.
@@ -247,3 +250,5 @@ folder.
   [`vendor/three/LICENSE`](vendor/three/LICENSE).
 - **Manrope** 4.504 (`fonts/`): SIL Open Font License 1.1, see
   [`fonts/OFL.txt`](fonts/OFL.txt).
+
+</details>

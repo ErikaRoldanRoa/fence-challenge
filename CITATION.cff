@@ -84,4 +84,9 @@ references:
       - family-names: Lyader
         given-names: Mykhailo
     year: 2026
-    notes: "In preparation"
+    doi: "10.48550/arXiv.2611.16883"
+    url: "https://arxiv.org/abs/2611.16883"
+    identifiers:
+      - type: other
+        value: "arXiv:2611.16883"
+        description: "arXiv preprint identifier"
