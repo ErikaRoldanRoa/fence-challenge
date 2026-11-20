@@ -818,7 +818,7 @@ def classes_names_looks(browser):
         # the words say it too: colour is never the only cue
         words = all((("flat" in l) if c == "flat" else ("3D, its own mirror image" in l) if c == "sym" else ("3D, mirror image of piece" in l)) for c, l in zip(cl, lb))
         check(words and len(set(lb)) == len(lb), f"{step}: every label says the class in words, each piece its own")
-        # the bubble says what the piece is and nothing of its number or its cubes (Erika, 22.10); the screen reader keeps the full label
+        # the bubble says what the piece is and nothing of its number or its cubes; the screen reader keeps the full label
         tips = pg.eval_on_selector_all("#tray .chip", "els => els.map(e => e.getAttribute('data-lab-tip'))")
         want = {"flat": None, "sym": "3D, its own mirror image", "twin": "3D, it has a mirror twin"}
         ok_tips = all(("Piece" not in tp and "cube" not in tp) and ((tp == want[c]) if want[c] else (tp == "Flat" or tp.startswith("Flat, the "))) for c, tp in zip(cl, tips))
