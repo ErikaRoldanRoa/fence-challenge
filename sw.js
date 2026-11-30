@@ -5,7 +5,7 @@
 // the version). Other files of the site: the cached copy at once, refreshed in the background.
 // Never cached: other sites, anything but GET, the live contest and feedback pages (cigales/, retours/), test/, archive/,
 // failed or opaque answers, answers marked no-store.
-const VERSION = '2026-11-11a';
+const VERSION = '2026-11-30a';
 const PREFIX = 'fence-challenge-';
 const CACHE = PREFIX + VERSION;
 const ROOT = new URL('./', self.location).pathname;          // "/fence-challenge/"

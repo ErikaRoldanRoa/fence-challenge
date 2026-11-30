@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07060a">
+  <meta name="darkreader-lock">
   <meta name="robots" content="noindex">
   <title>Ton avis · Fence Challenge</title>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -69,7 +70,7 @@
   <div class="bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 
   <section class="step show" data-step="0">
-    <h1>Ton avis <span class="grad">compte</span></h1>
+    <h1><span id="w-h0">Ton avis</span> <span class="grad">compte</span></h1>
     <p class="sub" id="w-sub0">Cinq petites questions sur l'atelier du Fence Challenge. Une minute, et c'est anonyme : ni nom, ni adresse.</p>
     <div class="nav"><button class="go" data-next>Commencer</button></div>
     <p class="note" id="w-note0">Les réponses servent à améliorer les prochains ateliers.</p>
@@ -77,15 +78,15 @@
 
   <section class="step" data-step="1">
     <h2 id="w-q1">Comment s'est passé cet atelier ?</h2>
-    <p class="sub">Choisis les adjectifs qui décrivent ton expérience, autant que tu veux.</p>
+    <p class="sub" id="w-sub1">Choisis les adjectifs qui décrivent ton expérience, autant que tu veux.</p>
     <div class="chips" id="adj"></div>
     <p class="count" id="adjCount">0 choisi</p>
     <div class="nav"><button class="back" data-prev aria-label="Question précédente">←</button><button class="go" data-next>Suivant</button></div>
   </section>
 
   <section class="step" data-step="2">
-    <h2>Comment évalues-tu ton apprentissage ?</h2>
-    <p class="sub">Est-ce que tu estimes avoir bien compris le sujet ?</p>
+    <h2 id="w-q2">Comment évalues-tu ton apprentissage ?</h2>
+    <p class="sub" id="w-sub2">Est-ce que tu estimes avoir bien compris le sujet ?</p>
     <div class="stack" data-one="understood">
       <button class="opt" data-v="no"><span class="t">Je n'ai pas compris</span></button>
       <button class="opt" data-v="partly"><span class="t">J'ai compris en partie</span></button>
@@ -107,16 +108,16 @@
   </section>
 
   <section class="step" data-step="4">
-    <h2>Es-tu d'accord ?</h2>
-    <p class="sub">Pour chaque phrase, choisis la réponse qui décrit le mieux à quel point tu es d'accord.</p>
+    <h2 id="w-q4">Es-tu d'accord ?</h2>
+    <p class="sub" id="w-sub4">Pour chaque phrase, choisis la réponse qui décrit le mieux à quel point tu es d'accord.</p>
     <div id="likert"></div>
     <div class="nav"><button class="back" data-prev aria-label="Question précédente">←</button><button class="go" data-next>Suivant</button></div>
   </section>
 
   <section class="step" data-step="5">
-    <h2>Pour finir : tu as…</h2>
+    <h2 id="w-q5">Pour finir : tu as…</h2>
     <p class="sub">Un seul choix.</p>
-    <div class="stack" data-one="age">
+    <div class="stack" data-one="age" id="w-last">
       <button class="opt" data-v="6-9"><span class="t">6 à 9 ans</span></button>
       <button class="opt" data-v="10-14"><span class="t">10 à 14 ans</span></button>
       <button class="opt" data-v="15-18"><span class="t">15 à 18 ans</span></button>
@@ -147,11 +148,13 @@
              ['terne', 'Terne'], ['acceptable', 'Acceptable'], ['agreable', 'Agréable'], ['fascinant', 'Fascinant'],
              ['stimulant', 'Stimulant'], ['extraordinaire', 'Extraordinaire'], ['drole', 'Drôle'], ['interessant', 'Intéressant'],
              ['haletant', 'Haletant'], ['ennuyeux', 'Ennuyeux'], ['correct', 'Correct'], ['surprenant', 'Surprenant']];
-  // What the visit is called. The questions are the same instrument everywhere (the answers of an event are told apart by its id); a contest says « concours »
-  // where a workshop says « atelier ». Any event can ask for it with &w=concours; the Cigales' event does so by itself.
+  // What the visit is called and how the visitor is addressed. The questions are the same instrument everywhere (events are told apart by their id);
+  // a contest says « concours » (&w=concours or CONTEST_EVENTS), and an adult stand says « stand » in « vous » with role options (&w=stand or ADULT_STAND_EVENTS).
   var CONTEST_EVENTS = ['2026-10-22-cirm-cigales-enchivas'];
-  var CONTEST = params.get('w') === 'concours' || CONTEST_EVENTS.indexOf(EVENT) >= 0;
-  var WORDS = !CONTEST ? {} : {
+  var ADULT_STAND_EVENTS = ['2026-12-03-hep-foire-maths'];
+  var ADULT_STAND = params.get('w') === 'stand' || ADULT_STAND_EVENTS.indexOf(EVENT) >= 0;
+  var CONTEST = !ADULT_STAND && (params.get('w') === 'concours' || CONTEST_EVENTS.indexOf(EVENT) >= 0);
+  var CONTEST_WORDS = {
     'w-sub0': "Cinq petites questions sur le concours du Fence Challenge. Une minute, et c'est anonyme : ni nom, ni adresse.",
     'w-note0': 'Les réponses servent à améliorer les prochains concours.',
     'w-q1': "Comment s'est passé ce concours ?",
@@ -163,6 +166,28 @@
     like_class: "L'activité de ce concours ressemble à ce qu'on fait tous les jours en classe.",
     demanding: 'Le contenu de ce concours était exigeant pour moi.'
   };
+  var STAND_WORDS = {
+    title: 'Votre avis · Fence Challenge',
+    'w-h0': 'Votre avis',
+    'w-sub0': "Cinq petites questions sur le stand du Fence Challenge. Une minute, et c'est anonyme : ni nom, ni adresse.",
+    'w-note0': 'Les réponses servent à améliorer les prochains stands.',
+    'w-q1': "Comment s'est passé ce stand ?",
+    'w-sub1': 'Choisissez les adjectifs qui décrivent votre expérience, autant que vous voulez.',
+    'w-q2': 'Comment évaluez-vous votre apprentissage ?',
+    'w-sub2': 'Estimez-vous avoir bien compris le sujet ?',
+    'w-q3': 'Quel mot décrit le mieux votre ressenti pendant le stand ?',
+    'w-feel-interested': "J'étais assez intéressé·e par ce que nous avons fait et le stand était agréable.",
+    'w-feel-very': "J'étais très intéressé·e et le stand était bien amusant et/ou captivant.",
+    'w-q4': "Êtes-vous d'accord ?",
+    'w-sub4': "Pour chaque phrase, choisissez la réponse qui décrit le mieux à quel point vous êtes d'accord.",
+    'w-q5': 'Pour finir : vous êtes…',
+    'w-done': 'Votre réponse est enregistrée. Elle nous aide à améliorer les prochains stands.',
+    pending: "Pas de réseau pour l'instant : votre réponse partira toute seule dès que la connexion revient.",
+    relevant: 'Le contenu de ce stand était pertinent par rapport à ma vie quotidienne.',
+    demanding: 'Le contenu de ce stand était exigeant pour moi.'
+  };
+  var WORDS = ADULT_STAND ? STAND_WORDS : (CONTEST ? CONTEST_WORDS : {});
+  if (WORDS.title) document.title = WORDS.title;
   Object.keys(WORDS).forEach(function (k) { var el = document.getElementById(k); if (el) el.textContent = WORDS[k]; });
   var STMTS = [['time_flew', 'Le temps a filé.'],
                ['relevant', WORDS.relevant || 'Le contenu de cet atelier était pertinent par rapport à ma vie quotidienne.'],
@@ -170,10 +195,22 @@
                ['more', "J'aimerais réaliser plus d'activités comme celle-ci."],
                ['demanding', WORDS.demanding || 'Le contenu de cet atelier était exigeant pour moi.']];
   var SCALE = [[1, "Pas du tout d'accord"], [2, "Pas d'accord"], [3, "D'accord"], [4, 'Très en accord']];
+  var ROLES = [['etudiant_hep', 'étudiant·e HEP'], ['enseignant', 'enseignant·e'], ['formateur', 'formateur·trice'], ['autre', 'autre']];
+  if (ADULT_STAND) {
+    var lastGroup = document.getElementById('w-last');
+    lastGroup.dataset.one = 'role';
+    lastGroup.innerHTML = '';
+    ROLES.forEach(function (r) {
+      var b = document.createElement('button');
+      b.className = 'opt'; b.dataset.v = r[0];
+      var sp = document.createElement('span'); sp.className = 't'; sp.textContent = r[1];
+      b.appendChild(sp); lastGroup.appendChild(b);
+    });
+  }
 
   var state, step = 0;
   function fresh() {
-    state = { adjectives: [], understood: '', feeling: '', likert: {}, age: '',
+    state = { adjectives: [], understood: '', feeling: '', likert: {}, age: '', role: '',
               client_id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2) };
   }
   fresh();
@@ -252,9 +289,12 @@
   function payload() {
     var likert = {};
     STMTS.forEach(function (s) { if (state.likert[s[0]]) likert[s[0]] = state.likert[s[0]]; });
+    var answers = { adjectives: state.adjectives.slice(), understood: state.understood, feeling: state.feeling, likert: likert };
+    if (ADULT_STAND) answers.role = state.role;
+    else answers.age = state.age;
     return { action: 'submitSurvey', instrument: INSTRUMENT, event: EVENT, mode: 'online', lang: 'fr', origin: location.origin,
              client_id: state.client_id, hp: document.getElementById('hp').value,
-             answers: { adjectives: state.adjectives.slice(), understood: state.understood, feeling: state.feeling, likert: likert, age: state.age } };
+             answers: answers };
   }
   function readQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (e) { return []; } }
   function writeQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {} }
