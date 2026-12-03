@@ -223,7 +223,7 @@ def run_engine(pw, engine_name, base_url):
         for size in SIZES:
             tag = f"{engine_name} {size[0]}x{size[1]}"
 
-            # ---- 1. Adults getStand, layout, install prompt, OK -> play/?board=..., Continuer, Changer de joueur ----
+            # ---- 1. Adults getStand, layout, install prompt, OK -> play/?board=..., Continuer, the change link ----
             ctx, errs, attach = make_context(browser, engine_name, size)
             stand_calls = []
 
@@ -262,8 +262,9 @@ def run_engine(pw, engine_name, base_url):
             check(stand_calls == ["stand-adults"], f"[{tag}] getStand called for workshop: {stand_calls}")
             check("#k=" not in pg.url, f"[{tag}] workshop key stripped from address bar: {pg.url}")
             check(pg.inner_text("#title") == "Salon Geometrie", f"[{tag}] stand title shown: {pg.inner_text('#title')!r}")
-            check(pg.inner_text("#who-label") == "Ton prénom ou un pseudo", f"[{tag}] adults label: {pg.inner_text('#who-label')!r}")
-            check("classement du jour" in pg.inner_text("#consent"), f"[{tag}] consent line shown: {pg.inner_text('#consent')!r}")
+            check(pg.inner_text("#who-label") == "Prénom ou pseudo", f"[{tag}] adults label: {pg.inner_text('#who-label')!r}")
+            check(pg.inner_text("#consent") == "Votre prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui.", f"[{tag}] adults consent line, in vous: {pg.inner_text('#consent')!r}")
+            check(pg.inner_text("#go") == "C'est parti", f"[{tag}] submit button: {pg.inner_text('#go')!r}")
             check(pg.locator("link[rel=manifest]").count() == 0, f"[{tag}] stand/ carries no manifest of its own")
             check(pg.locator("meta[name=darkreader-lock]").count() == 1, f"[{tag}] stand/ carries darkreader-lock")
             check("\u2014" not in pg.inner_text("body"), f"[{tag}] no em dash on stand/")
@@ -294,7 +295,7 @@ def run_engine(pw, engine_name, base_url):
                 f"[{tag}] OK wrote valid ticket: {tk1 and (tk1.get('name'), tk1.get('device'), tk1.get('closes'))}",
             )
 
-            # Return to stand/ with valid ticket -> Continuer + Changer de joueur
+            # Return to stand/ with valid ticket -> Continuer + the change link
             pg.goto(base_url + "stand/?w=stand-adults", wait_until="domcontentloaded")
             wait_js(pg, "() => document.body && document.body.dataset.ready === '1'")
             check(
@@ -303,13 +304,13 @@ def run_engine(pw, engine_name, base_url):
                 and pg.inner_text("#name") == "tortue"
                 and pg.inner_text("#continue") == "Continuer"
                 and pg.get_attribute("#continue", "href") == "../play/?board=hex6"
-                and pg.inner_text("#change") == "Changer de joueur",
-                f"[{tag}] arrival with valid ticket shows Continuer and Changer de joueur",
+                and pg.inner_text("#change") == "Ce n'est pas moi : changer de nom",
+                f"[{tag}] arrival with valid ticket shows Continuer and the change-of-name link",
             )
             check(pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"[{tag}] no horizontal overflow on step 2")
             check(
                 pg.evaluate("['continue', 'change'].every(id => document.getElementById(id).getBoundingClientRect().height >= 44)"),
-                f"[{tag}] Continuer and Changer de joueur at least 44 px tall",
+                f"[{tag}] Continuer and the change link at least 44 px tall",
             )
             check(not errs, f"[{tag}] no page/console errors on adults flow: {errs[:2]}")
             ctx.close()
@@ -354,6 +355,10 @@ def run_engine(pw, engine_name, base_url):
                 and "prénom" not in pg.inner_text("body").lower(),
                 f"[{tag}] pupils prompt asks for pseudonym only, never first name: {pg.inner_text('#who-label')!r}",
             )
+            check(
+                pg.inner_text("#consent") == "Ton pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui." and "vous" not in pg.inner_text("body").lower(),
+                f"[{tag}] pupils consent line in tu, no vous on the page: {pg.inner_text('#consent')!r}",
+            )
 
             # Network down WITH kept answer for stand-pupils
             mode["kind"] = "offline"
@@ -375,6 +380,12 @@ def run_engine(pw, engine_name, base_url):
                 and tk_pup.get("closes") == "2026-12-03T16:00:00+01:00",
                 f"[{tag}] offline with kept answer writes pupils ticket and opens tri8: {pg.url}",
             )
+            pg.goto(base_url + "stand/?w=stand-pupils", wait_until="domcontentloaded")
+            wait_js(pg, "() => document.body && document.body.dataset.ready === '1'")
+            check(
+                pg.is_visible("#step2") and pg.inner_text("#change") == "Ce n'est pas moi : changer de pseudo",
+                f"[{tag}] a pupil coming back sees the change-of-pseudo link: {pg.inner_text('#change')!r}",
+            )
 
             # Network down WITHOUT kept answer (fresh workshop + title in link)
             pg.evaluate("localStorage.removeItem('fc-contest')")
@@ -382,7 +393,7 @@ def run_engine(pw, engine_name, base_url):
             wait_js(pg, "() => document.body && document.body.dataset.ready === '1'")
             check(
                 pg.inner_text("#title") == "Foire Locale"
-                and pg.inner_text("#who-label") == "Ton prénom ou un pseudo",
+                and pg.inner_text("#who-label") == "Prénom ou pseudo",
                 f"[{tag}] offline without kept answer uses link title and default adults prompt",
             )
             pg.fill("#who", "hibou")
@@ -502,11 +513,11 @@ def run_engine(pw, engine_name, base_url):
             f"[{engine_name}] triangle-lab notes fence under scoreKey 'tri10' with player 1's identity: {q1}",
         )
 
-        # Return to stand/ and click "Changer de joueur" -> Player 2 ("renard")
+        # Return to stand/ and click the change link -> Player 2 ("renard")
         pg.goto(base_url + "stand/?w=stand-live", wait_until="domcontentloaded")
         wait_js(pg, "() => document.body && document.body.dataset.ready === '1'")
         pg.click("#change")
-        check(pg.is_visible("#step1") and not pg.is_visible("#step2"), f"[{engine_name}] Changer de joueur opens sign-up step")
+        check(pg.is_visible("#step1") and not pg.is_visible("#step2"), f"[{engine_name}] the change link opens sign-up step")
         pg.fill("#who", "renard")
         with pg.expect_navigation():
             pg.click("#go")
@@ -515,7 +526,7 @@ def run_engine(pw, engine_name, base_url):
         q_after_switch = pg.evaluate("JSON.parse(localStorage.getItem('fc-contest-queue') || '[]')")
         check(
             dev2 != dev1 and tk2["name"] == "renard" and len(q_after_switch) == 1 and q_after_switch[0]["device"] == dev1 and q_after_switch[0]["name"] == "tortue",
-            f"[{engine_name}] Changer de joueur mints new device ({dev2} != {dev1}) and preserves player 1's queued score",
+            f"[{engine_name}] the change link mints new device ({dev2} != {dev1}) and preserves player 1's queued score",
         )
 
         # Player 2 notes a fence in square-lab, then network comes online -> both scores sent under their own players

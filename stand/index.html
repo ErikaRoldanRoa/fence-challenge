@@ -50,16 +50,16 @@ button, .btn { display: flex; align-items: center; justify-content: center; font
 <h1 id="title">Le Défi de la Clôture</h1>
 <section id="step1" hidden>
   <form id="form" autocomplete="off">
-    <label id="who-label" for="who">Ton prénom ou un pseudo</label>
+    <label id="who-label" for="who">Prénom ou pseudo</label>
     <input id="who" name="who" type="text" maxlength="20" autocapitalize="words" spellcheck="false" enterkeyhint="go" required>
-    <p class="fine" id="consent">Ton prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement du jour.</p>
-    <button id="go" type="submit">OK</button>
+    <p class="fine" id="consent">Votre prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui.</p>
+    <button id="go" type="submit">C'est parti</button>
   </form>
 </section>
 <section id="step2" hidden>
   <p><span class="who" id="name"></span></p>
   <a class="btn" id="continue" href="../play/?board=sq9">Continuer</a>
-  <a class="change" id="change" href="#changer">Changer de joueur</a>
+  <a class="change" id="change" href="#changer">Ce n'est pas moi : changer de nom</a>
 </section>
 <p class="status" id="status" role="status"></p>
 <p class="credit">Fence Challenge · Dr. Erika Roldán Roa</p>

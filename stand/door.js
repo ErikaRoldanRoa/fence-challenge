@@ -230,10 +230,12 @@
     if (!W) {
       $("step1").hidden = true;
       $("step2").hidden = true;
-      setStatus("Scanne le QR du stand.");
+      setStatus("Scannez le QR du stand.");
       return;
     }
     if (!face) return;
+    // adults: vous; pupils: tu, and a pseudo only
+    var pupils = face.audience === "pupils";
 
     $("title").textContent = face.title || linkTitle || DEFAULT_TITLE;
     document.title = "Fence Challenge · " + $("title").textContent;
@@ -253,22 +255,22 @@
       $("step1").hidden = true;
       $("step2").hidden = false;
       $("name").textContent = current.name;
+      $("change").textContent = pupils ? "Ce n'est pas moi : changer de pseudo" : "Ce n'est pas moi : changer de nom";
       $("continue").setAttribute("href", playHref());
       setStatus("");
       return;
     }
 
-    var pupils = face.audience === "pupils";
-    $("who-label").textContent = pupils ? "Choisis un pseudo (pas ton vrai nom)" : "Ton prénom ou un pseudo";
+    $("who-label").textContent = pupils ? "Choisis un pseudo (pas ton vrai nom)" : "Prénom ou pseudo";
     $("consent").textContent = pupils
-      ? "Ce pseudo s'affiche sur l'écran du stand, pour le classement du jour."
-      : "Ton prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement du jour.";
+      ? "Ton pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui."
+      : "Votre prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui.";
     $("who").setAttribute("autocapitalize", pupils ? "none" : "words");
 
     $("step1").hidden = false;
     $("step2").hidden = true;
     $("go").disabled = !key;
-    setStatus(key ? "" : "Scanne le QR du stand.");
+    setStatus(key ? "" : pupils ? "Scanne le QR du stand." : "Scannez le QR du stand.");
   }
 
   $("change").addEventListener("click", function (e) {
