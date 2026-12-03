@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="darkreader-lock">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1117">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Fence Challenge · Classement du jour</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts/manrope.css?v=20261203a">
+<style>
+:root {
+  --bg: #0d1117;
+  --text: #e9f7ff;
+  --cyan: #7ff2ff;
+  --gold: #ffd24a;
+  --muted: #9bb0c1;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); }
+body {
+  min-height: 100vh;
+  color: var(--text);
+  font-family: Manrope, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(ellipse at 50% -10%, #1a2633 0, var(--bg) 60%);
+  padding: 20px 20px 28px;
+  display: grid;
+  gap: 16px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+h1 {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  font-size: clamp(26px, 3.2vw, 60px);
+  line-height: 1.05;
+  text-shadow: 0 0 22px rgba(127, 242, 255, 0.5);
+}
+.contest {
+  margin: 4px 0 0;
+  font-weight: 800;
+  font-size: clamp(18px, 1.9vw, 36px);
+  line-height: 1.15;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 18px rgba(255, 210, 74, 0.45);
+}
+.meta {
+  text-align: right;
+}
+.author {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(18px, 1.75vw, 34px);
+  line-height: 1.2;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+.final {
+  margin: 6px 0 0;
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--gold);
+  background: rgba(255, 210, 74, 0.14);
+  color: var(--gold);
+  font-weight: 800;
+  font-size: clamp(14px, 1.35vw, 26px);
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  min-height: 0;
+}
+.col {
+  --accent: var(--cyan);
+  --border: rgba(127, 242, 255, 0.58);
+  --glow: rgba(127, 242, 255, 0.45);
+  --lead-bg: rgba(127, 242, 255, 0.14);
+  min-height: 0;
+  border-radius: 18px;
+  border: 2.5px solid var(--border);
+  box-shadow: 0 0 30px -12px var(--glow);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+.col.big {
+  --accent: var(--gold);
+  --border: rgba(255, 210, 74, 0.62);
+  --glow: rgba(255, 210, 74, 0.45);
+  --lead-bg: rgba(255, 210, 74, 0.15);
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.045);
+}
+.col h2 {
+  margin: 0 0 2px;
+  color: var(--accent);
+  font-size: clamp(17px, 1.45vw, 28px);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.col ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.col li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(15px, 1.3vw, 25px);
+  line-height: 1.2;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 9px;
+}
+.col li:first-child:not(.empty) {
+  background: var(--lead-bg);
+}
+.col li .p {
+  width: 1.8em;
+  flex: none;
+  color: var(--muted);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.col li:first-child:not(.empty) .p {
+  color: var(--gold);
+}
+.col li .nm {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.col li .a {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.col li:first-child:not(.empty) .a {
+  color: var(--gold);
+}
+.col li.empty {
+  color: var(--muted);
+  font-weight: 600;
+  padding: 6px 2px;
+}
+.col li.new {
+  animation: rec 1.5s ease;
+}
+@keyframes rec {
+  0% { background: var(--gold); color: #0d1117; }
+  100% {}
+}
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.join {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: clamp(16px, 1.6vw, 30px);
+  font-weight: 800;
+  color: var(--text);
+}
+.qr {
+  flex: none;
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 10px;
+  box-shadow: 0 0 28px -6px rgba(255, 210, 74, 0.65);
+}
+.qr img, .qr canvas {
+  display: block;
+}
+@media (min-width: 640px) and (max-width: 959px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  html, body {
+    height: 100vh;
+    overflow: hidden;
+  }
+  body {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding: 1.8vh 2.6vw;
+    gap: 1.4vh;
+  }
+  header {
+    flex-wrap: nowrap;
+  }
+  h1 {
+    font-size: min(3.2vw, 5.4vh);
+  }
+  .contest {
+    margin-top: 0.35vh;
+    font-size: min(1.9vw, 3.2vh);
+  }
+  .author {
+    font-size: min(1.7vw, 2.9vh);
+  }
+  .final {
+    margin-top: 0.45vh;
+    padding: 0.35vh 0.9vw;
+    font-size: min(1.3vw, 2.2vh);
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: min(1.2vw, 1.6vh);
+  }
+  .col {
+    padding: 1.1vh 1.25vw;
+    gap: 0.45vh;
+    border-radius: 1.3vw;
+  }
+  .col h2 {
+    margin-bottom: 0.25vh;
+    font-size: min(1.45vw, 2.45vh);
+  }
+  .col ol {
+    gap: 0.35vh;
+  }
+  .col li {
+    gap: 0.7vw;
+    font-size: min(1.3vw, 2.15vh);
+    padding: 0.32vh 0.6vw;
+  }
+  .join {
+    gap: 1.4vw;
+    font-size: min(1.6vw, 2.8vh);
+  }
+  .qr {
+    padding: max(8px, 0.55vw);
+    border-radius: 0.7vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .col li.new { animation: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FENCE CHALLENGE</h1>
+    <p class="contest">Classement du jour</p>
+  </div>
+  <div class="meta">
+    <p class="author">Dr. Erika Roldán Roa</p>
+    <p class="final" id="final" hidden>Classement final</p>
+  </div>
+</header>
+
+<main class="grid" id="rank" aria-label="Classement des six plateaux">
+  <section class="col" aria-labelledby="h-sq">
+    <h2 id="h-sq">Damier 9 × 9</h2>
+    <ol id="r-sq"><li class="empty">À vous de jouer</li></ol>
+  </section>
+  <section class="col" aria-labelledby="h-hex">
+    <h2 id="h-hex">Nid d'abeilles</h2>
+    <ol id="r-hex"><li class="empty">À vous de jouer</li></ol>
+  </section>
+  <section class="col" aria-labelledby="h-tri">
+    <h2 id="h-tri">Champ de triangles</h2>
+    <ol id="r-tri"><li class="empty">À vous de jouer</li></ol>
+  </section>
+  <section class="col big" aria-labelledby="h-sq20">
+    <h2 id="h-sq20">Grand damier 20 × 20</h2>
+    <ol id="r-sq20"><li class="empty">À vous de jouer</li></ol>
+  </section>
+  <section class="col big" aria-labelledby="h-hex6">
+    <h2 id="h-hex6">Grand hexagone</h2>
+    <ol id="r-hex6"><li class="empty">À vous de jouer</li></ol>
+  </section>
+  <section class="col big" aria-labelledby="h-tri10">
+    <h2 id="h-tri10">Grand triangle</h2>
+    <ol id="r-tri10"><li class="empty">À vous de jouer</li></ol>
+  </section>
+</main>
+
+<footer>
+  <div class="join">
+    <div class="qr" id="qr"></div>
+    <span>Scannez pour inscrire votre score</span>
+  </div>
+</footer>
+
+<script src="../vendor/qrcode.min.js"></script>
+<script src="config.js?v=20261203a"></script>
+<script src="ecran.js?v=20261203a"></script>
+</body>
+</html>
