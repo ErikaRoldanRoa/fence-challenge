@@ -5,7 +5,8 @@ install offer; from then on the script makes them. Without script, never a link.
   1. Open (a fixed instant on 27.01), at four sizes, with each board and with none or an unknown one: no error, no request
      outside the site, no horizontal scroll, links at least 44 px high; the scanned board comes first and is marked, and on a
      phone its camera button is inside the first screen.
-  2. Open: every link lands: a camera link in its lab, which asks for the camera; a play link in its lab, which does not.
+  2. Open: every link lands: a camera link in its lab (where camera/forward.js says VIA_PLAY, on play/, which opens the
+     lab in its frame), which asks for the camera; a play link in its lab, which does not.
   3. The opening, at fixed instants and phone time zones (the calendar of Madrid decides): the countdown's words; closed, zero
      a elements and no manifest; open, the seven links and the manifest. Without script: no link, only the dates.
   4. The install offer, open: the browser's prompt behind one button, the two taps on an iPhone, nothing once installed or when
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import sys
+import urllib.request
 
 from playwright.sync_api import sync_playwright
 
@@ -27,6 +29,9 @@ os.makedirs(OUT, exist_ok=True)
 OPENED = "2027-01-27T10:00:00Z"
 CLOSED = "2026-11-11T13:50:00Z"
 PLACE = {"sq20": "square-lab/index.html", "hex6": "hex-lab/index.html", "tri8": "triangle-lab/index.html"}
+# the camera page sends a board to play/ (the visit page, which opens its lab in a frame) where the served tree says so
+_fwd = re.search(r"const VIA_PLAY = (true|false)", urllib.request.urlopen(BASE + "camera/forward.js", timeout=30).read().decode())
+VIA_PLAY = bool(_fwd and _fwd.group(1) == "true")
 SIZES = {"phone": (390, 844), "se": (375, 553), "small": (320, 568), "laptop": (1440, 900)}
 OPEN_TXT = "Ya está abierto: el Fence Challenge te espera"
 LANGS_TXT = "Los tres laboratorios y la cámara hablan español: si tu móvil está en otro idioma, toca ES. El resto del sitio está, por ahora, en inglés, francés y alemán."   # the three boards' labs speak Spanish, the rest of the site not yet
@@ -138,10 +143,12 @@ with sync_playwright() as p:
     hrefs = pg.evaluate("[...document.querySelectorAll('a')].map(a => a.href)")
     check(len(hrefs) == 7, f"{ENGINE}: seven links (three camera, three play, the hub) {hrefs}")
     for href in hrefs:
-        want, cam = None, False
+        want, cam, inner = None, False, None
         for b, place in PLACE.items():
             if href.endswith(f"camera/?board={b}"):
                 want, cam = BASE + place, True
+                if VIA_PLAY:
+                    want, inner = BASE + f"play/?board={b}", BASE + place
             elif href.endswith(place):
                 want = BASE + place
         if href.endswith("/hub/"):
@@ -159,6 +166,10 @@ with sync_playwright() as p:
         gum = pg2.evaluate("window.__gum || 0")
         check(resp is not None and resp.status < 400 and want is not None and pg2.url == want,
               f"{ENGINE}: {href} lands on {pg2.url} (want {want}, status {resp.status if resp else None})")
+        if inner:
+            got = pg2.evaluate("(() => { const f = document.getElementById('visit-frame'); "
+                               "try { return f && f.contentWindow ? f.contentWindow.location.href : null; } catch (e) { return null; } })()")
+            check((got or "").split("#")[0] == inner, f"{ENGINE}: {href} opens {got} in the visit page's frame (want {inner})")
         check((gum > 0) == cam, f"{ENGINE}: {href} asks for the camera {gum} times, expected {'yes' if cam else 'no'}")
         pg2.close()
     ctx.close()

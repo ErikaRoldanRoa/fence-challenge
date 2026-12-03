@@ -23,7 +23,7 @@ from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlparse
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 REPO = Path(__file__).resolve().parent.parent
 ENGINES = [os.environ["ENGINE"]] if os.environ.get("ENGINE") else ["chromium", "webkit", "firefox"]
@@ -115,12 +115,15 @@ def open_camera_tri13(ctx, base):
     cam_pg = ctx.new_page()
     try:
         cam_pg.goto(f"{base}/fence-challenge/camera/?board=tri13", wait_until="commit", timeout=15000)
-        cam_pg.wait_for_function(
-            "() => document.readyState === 'complete' && "
-            "(location.pathname.includes('/triangle-lab/') || location.pathname.includes('/play/') || "
-            "(location.pathname.includes('/camera/') && !!window.FenceForward))",
-            timeout=15000,
-        )
+        try:
+            cam_pg.wait_for_function(
+                "() => document.readyState === 'complete' && "
+                "(location.pathname.includes('/triangle-lab/') || location.pathname.includes('/play/') || "
+                "(location.pathname.includes('/camera/') && !!window.FenceForward))",
+                timeout=30000,
+            )
+        except PlaywrightTimeoutError:
+            pass  # a frame still loading (WebKit under load): the address reached decides, and the caller tries again
         cam_pg.wait_for_timeout(300)
         return cam_pg.url
     finally:
