@@ -52,6 +52,9 @@
   const LOCK_ERROR = 2.5; // and how well they must agree (pixels of the read frame)
   const LOST_MS = 1000; // without the board this long, the camera picture comes back
   const STEADY_MS = 200; // the drawing brightens again once the view is steady this long
+  const STRAY_HOLD_MS = 1050; // unexplained cells on a still view are read out after ~1.5 s total
+  const MOVE_JUMP_PX = 6; // corner-mark shift (640-px frame) that counts as camera movement
+  const MOVE_HOLD_MS = 350;
   const READ_FAILS_MAX = 10; // frames in a row that could not be read before saying so
   const FIND_ANNOUNCE_MS = 1000; // "show the corners" is read out only if it lasts
   const MESH_2D_MAX = 400; // Canvas 2D: more cell triangles than this use a coarser mesh
@@ -103,6 +106,7 @@
       "cam.in.unsupported": "Ce navigateur ne peut pas ouvrir la caméra ici.",
       "cam.in.reader": "L’image ne peut pas être lue pour l’instant. Recharge la page pour réessayer.",
       "cam.s.center": "Place tes pièces dans l’hexagone central.",
+      "cam.s.stray": "Une pièce n’est pas sur ses cases" + NB + ": redresse celle qui clignote.",
     },
     de: {
       "cam.videoLabel": "Kamerabild, dein Zaun ist darüber gezeichnet",
@@ -122,6 +126,7 @@
       "cam.in.unsupported": "Dieser Browser kann die Kamera hier nicht öffnen.",
       "cam.in.reader": "Das Bild lässt sich gerade nicht lesen. Lade die Seite neu, um es noch einmal zu versuchen.",
       "cam.s.center": "Lege deine Teile in das mittlere Sechseck.",
+      "cam.s.stray": "Ein Teil liegt nicht auf seinen Feldern: Richte das blinkende gerade aus.",
     },
     en: {
       "cam.videoLabel": "Camera picture with your fence drawn over it",
@@ -141,6 +146,7 @@
       "cam.in.unsupported": "This browser cannot open the camera here.",
       "cam.in.reader": "The picture cannot be read right now. Reload the page to try again.",
       "cam.s.center": "Put your pieces inside the central hexagon.",
+      "cam.s.stray": "A piece is off its cells: straighten the one that blinks.",
     },
     es: {
       "cam.videoLabel": "Imagen de la cámara con tu valla dibujada encima",
@@ -160,6 +166,7 @@
       "cam.in.unsupported": "Este navegador no puede abrir la cámara aquí.",
       "cam.in.reader": "Ahora mismo no se puede leer la imagen. Recarga la página para volver a intentarlo.",
       "cam.s.center": "Coloca tus piezas dentro del hexágono central.",
+      "cam.s.stray": "Una pieza no está sobre sus casillas: endereza la que parpadea.",
     },
   };
 
@@ -506,6 +513,11 @@
       guideShown: false,
       guideKey: "",
       pageAnnounced: "",
+      prevMarkers: null,
+      prevBoard: null,
+      movingUntil: 0,
+      unexplainedSince: 0,
+      strayActive: false,
       hostPosition: null,
       listeners: [],
       observer: null,
@@ -677,6 +689,7 @@
 
     function syncGuide() {
       const show = !s.closed && s.locked && s.outside && s.state === "locked";
+      const stray = !show && !s.closed && s.locked && s.strayActive && s.state === "locked";
       guide.hidden = !show;
       guide.style.display = show ? "block" : "none";
       if (show) {
@@ -690,7 +703,9 @@
           delete doc.documentElement.dataset.guide;
         }
         s.guideShown = false;
-        if (s.guideKey === "center") {
+        if (stray) {
+          sayGuide("stray", t("cam.s.stray"));
+        } else if (s.guideKey === "center" || s.guideKey === "stray") {
           s.guideKey = "";
           s.pageAnnounced = "";
         }
@@ -978,8 +993,38 @@
     function unlock() {
       s.locked = false;
       s.outside = false;
+      s.prevMarkers = null;
+      s.prevBoard = null;
+      s.movingUntil = 0;
+      s.unexplainedSince = 0;
+      s.strayActive = false;
       s.shown = null;
       syncGuide();
+    }
+
+    function updateMotion(result, now) {
+      if (!result || !result.H || !Array.isArray(result.markers)) {
+        s.prevMarkers = null;
+        s.prevBoard = null;
+        return;
+      }
+      const cur = new Map();
+      let maxJump = 0;
+      for (const m of result.markers) {
+        const cs = m && m.imageCorners;
+        if (!cs || cs.length !== 4) continue;
+        const cx = (cs[0].x + cs[1].x + cs[2].x + cs[3].x) / 4;
+        const cy = (cs[0].y + cs[1].y + cs[2].y + cs[3].y) / 4;
+        const key = m.id + ":" + m.corner;
+        cur.set(key, { x: cx, y: cy });
+        if (s.prevMarkers && s.prevBoard === result.boardId && s.prevMarkers.has(key)) {
+          const p = s.prevMarkers.get(key);
+          maxJump = Math.max(maxJump, Math.hypot(cx - p.x, cy - p.y));
+        }
+      }
+      s.prevMarkers = cur;
+      s.prevBoard = result.boardId;
+      if (result.fresh === false || maxJump >= MOVE_JUMP_PX) s.movingUntil = now + MOVE_HOLD_MS;
     }
 
     function accept(result, got, now) {
@@ -994,6 +1039,7 @@
       if (ours) {
         s.result = result;
         s.outside = !!result.sheetId && (offBoard(result.occupied) || (result.handsLikely ? s.outside : offBoard(result.unexplained)));
+        updateMotion(result, now);
       }
       const q = result.quality || {};
       const clear = !!result.H && result.fresh && q.markerCount >= LOCK_MARKS && (q.reprojError == null || q.reprojError <= LOCK_ERROR);
@@ -1024,6 +1070,13 @@
         setView("camera");
         setState("searching");
         announceFind();
+      }
+      if (ours && s.locked && !s.outside && result.H && !result.handsLikely && !(result.fresh === false || now < s.movingUntil) && result.unexplained && result.unexplained.size) {
+        if (!s.unexplainedSince) s.unexplainedSince = now;
+        s.strayActive = now - s.unexplainedSince >= STRAY_HOLD_MS;
+      } else {
+        s.unexplainedSince = 0;
+        s.strayActive = false;
       }
       syncGuide();
       updateHeld(result, now);
