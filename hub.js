@@ -61,8 +61,8 @@
   function noteArea(card, info) {
     window.clearTimeout(liveTimers[card]);
     liveTimers[card] = window.setTimeout(() => {
-      const key = window.FenceBoards && typeof window.FenceBoards.scoreKey === "function" ? window.FenceBoards.scoreKey(PAPER_BOARD[card]) : null;
-      if (isFence(info) && key && window.FenceContest) window.FenceContest.note(key, info.area);   // contest mode only (contest.js)
+      const contestKey = window.FenceBoards && typeof window.FenceBoards.scoreKey === "function" ? window.FenceBoards.scoreKey(PAPER_BOARD[card]) : null;
+      if (isFence(info) && contestKey && window.FenceContest) window.FenceContest.note(contestKey, info.area);   // contest mode only (contest.js)
       const vars = { card: i18n.t(CARD_TITLE[card]), n: info.area, k: info.regionCount };
       let key = "hub.liveOpen";
       if (info.cornerLeak) key = "hub.liveLeak";
