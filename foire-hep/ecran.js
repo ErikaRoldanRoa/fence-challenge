@@ -7,10 +7,14 @@
   var finalEl = document.getElementById('final');
 
   var isTest = new URLSearchParams(window.location.search).get('test') === '1';
-  var joinUrl = new URL(isTest ? 'index.html?test=1' : 'index.html', window.location.href).href;
+  // the stand's key comes in this screen's link (#k=...) and goes on to the phones in the QR; without it, no QR
+  var stationKey = F && typeof F.key === 'function' ? F.key(false) : '';
+  var joinUrl = stationKey ? new URL((isTest ? 'index.html?test=1' : 'index.html') + '#k=' + stationKey, window.location.href).href : '';
+  var joinEl = document.querySelector('.join');
   var lastQrSize = 0;
 
   function drawQr() {
+    if (!joinUrl) { if (joinEl) joinEl.hidden = true; return; }
     if (!qrEl || typeof window.QRCode !== 'function') return;
     var size = window.innerWidth >= 960
       ? Math.max(88, Math.round(Math.min(window.innerWidth * 0.12, window.innerHeight * 0.2)))

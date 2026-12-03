@@ -25,6 +25,8 @@
   var sending = false;
 
   var isTest = new URLSearchParams(window.location.search).get('test') === '1';
+  // the stand's key, from the QR's link (#k=...), kept on this phone; without it nothing is sent
+  var stationKey = F.key(true);
   if (linkRanking) {
     linkRanking.setAttribute('href', isTest ? 'ecran.html?test=1' : 'ecran.html');
   }
@@ -100,6 +102,10 @@
   }
 
   syncEnded();
+  if (!stationKey && !isEnded()) {
+    sendBtn.disabled = true;
+    setStatus('Scannez le QR du stand.', 'closed');
+  }
   setInterval(syncEnded, 5000);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) syncEnded();
@@ -109,6 +115,10 @@
     e.preventDefault();
     if (sending) return;
     if (syncEnded()) return;
+    if (!stationKey) {
+      setStatus('Scannez le QR du stand.', 'closed');
+      return;
+    }
 
     var cleanName = nameInput.value.replace(/[<>"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!cleanName) {
@@ -138,7 +148,7 @@
         body: JSON.stringify({
           action: 'submitFence',
           workshop: cfg.workshop,
-          token: cfg.token,
+          token: stationKey,
           device: device,
           name: cleanName,
           team: '',
@@ -174,7 +184,7 @@
       setStatus('Pas de réseau : réessayez.', 'warn');
     } finally {
       sending = false;
-      sendBtn.disabled = isEnded();
+      sendBtn.disabled = isEnded() || !stationKey;
       if (isEnded()) {
         setStatus('Le classement du jour est terminé.', 'closed');
       }
