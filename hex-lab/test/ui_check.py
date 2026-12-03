@@ -283,7 +283,7 @@ def run(browser, lang, vp, touch, tag):
     check(s["label"] == f'{t["case"]}: {t["count"] % 0}. {t["cfg_off"]}. {t["glob_off"]}.', f"[{label}] the shelf button names the case, the count and where the two cups stand")
     lines = page.evaluate("() => document.querySelector('.side-brand').textContent.split('\\n').map((x) => x.trim())")
     rows = page.evaluate("() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.side-brand')); return new Set(Array.from(r.getClientRects()).filter((q) => q.width > 0).map((q) => Math.round(q.top))).size; }")
-    check(len(lines) == 2 and lines[1] == "Dr. Erika Roldán" and rows == 2, f"[{label}] the author's name stands on its own line under the paper's line")
+    check(len(lines) == 2 and lines[1] == "Dr. Erika Roldán Roa" and rows == 2, f"[{label}] the author's name stands on its own line under the paper's line")
     check(page.evaluate("() => document.getElementById('verdict') === null"), f"[{label}] no text about doing better or not")
 
     # ---- where things stand on this screen ----

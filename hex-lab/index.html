@@ -19,16 +19,20 @@
     a[data-i18n='hx.cite.text'] {
       display: block;
       align-content: center;
-      padding: 2px 16px;
+      padding: 2px 8px;
       font-size: 0.95rem;
       font-weight: 700;
       color: var(--text);
     }
     @media (max-width: 640px) {
       a[data-i18n='hx.cite.text'] {
-        padding: 4px 16px;
+        padding: 4px 8px;
         font-size: 0.825rem;
       }
+    }
+    /* the name never wraps: the credit box of this lab is a few pixels narrower than the others' */
+    .main-stage > a.side-brand {
+      white-space: pre;
     }
     a[data-i18n='hx.cite.text']::first-line {
       font-size: 0.8em;

@@ -391,7 +391,7 @@ with sync_playwright() as pw:
             const b = e.getBoundingClientRect(); const t = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
             return !!t && (t === e || e.contains(t)); })""", [sel for sel, _ in shown])
         check(all(hits), f"[{label}] each control is hit at its centre")
-        check(len(s["brand"]) == 2 and s["brand"][1] == "Dr. Erika Roldán" and s["brandRows"] == 2, f"[{label}] the credit has the paper's line, and the author's name under it {s['brand']} on {s['brandRows']} rows")
+        check(len(s["brand"]) == 2 and s["brand"][1] == "Dr. Erika Roldán Roa" and s["brandRows"] == 2, f"[{label}] the credit has the paper's line, and the author's name under it {s['brand']} on {s['brandRows']} rows")
 
         # where the area stands: low on a tall phone, between erase and the camera; in the top strip on a short one
         d = dict(shown)
