@@ -191,27 +191,30 @@
   if (WORDS.title) document.title = WORDS.title;
   Object.keys(WORDS).forEach(function (k) { var el = document.getElementById(k); if (el) el.textContent = WORDS[k]; });
   var baseSub0 = document.getElementById('w-sub0').textContent;
+  // The answer row carries the visitor's code and no name; each game row carries the code and the name: the line says no more.
   var LINKED_LINE = {
-    fr: 'Une minute. Tes réponses sont reliées à tes parties par un code, jamais à ton nom.',
-    fr_vous: 'Une minute. Vos réponses sont reliées à vos parties par un code, jamais à votre nom.',
-    de: 'Eine Minute. Deine Antworten werden über einen Code mit deinen Partien verknüpft, nie mit deinem Namen.',
-    en: 'One minute. Your answers are linked to your games by a code, never to your name.'
+    fr: 'Une minute. Tes réponses sont reliées à tes parties par un code\u202f; ton pseudo n’y est pas enregistré.',
+    fr_vous: 'Une minute. Vos réponses sont reliées à vos parties par un code\u202f; votre nom n’y est pas enregistré.',
+    de: 'Eine Minute. Deine Antworten werden über einen Code mit deinen Partien verknüpft; dein Pseudonym wird darin nicht gespeichert.',
+    de_sie: 'Eine Minute. Ihre Antworten werden über einen Code mit Ihren Partien verknüpft; Ihr Name wird darin nicht gespeichert.',
+    en: 'One minute. Your answers are linked to your games by a code; your nickname is not stored with them.',
+    en_stand: 'One minute. Your answers are linked to your games by a code; your name is not stored with them.'
   };
   var LINKED_SUB0 = {
     fr: {
-      atelier: "Cinq petites questions sur l'atelier du Fence Challenge. " + LINKED_LINE.fr,
+      atelier: "Cinq petites questions sur l’atelier du Fence Challenge. " + LINKED_LINE.fr,
       concours: 'Cinq petites questions sur le concours du Fence Challenge. ' + LINKED_LINE.fr,
       stand: 'Cinq petites questions sur le stand du Fence Challenge. ' + LINKED_LINE.fr_vous
     },
     de: {
       atelier: 'Fünf kurze Fragen zum Fence-Challenge-Workshop. ' + LINKED_LINE.de,
       concours: 'Fünf kurze Fragen zum Fence-Challenge-Wettbewerb. ' + LINKED_LINE.de,
-      stand: 'Fünf kurze Fragen zum Fence-Challenge-Stand. ' + LINKED_LINE.de
+      stand: 'Fünf kurze Fragen zum Fence-Challenge-Stand. ' + LINKED_LINE.de_sie
     },
     en: {
       atelier: 'Five short questions about the Fence Challenge workshop. ' + LINKED_LINE.en,
       concours: 'Five short questions about the Fence Challenge contest. ' + LINKED_LINE.en,
-      stand: 'Five short questions about the Fence Challenge stand. ' + LINKED_LINE.en
+      stand: 'Five short questions about the Fence Challenge stand. ' + LINKED_LINE.en_stand
     }
   };
   var reqLang = (params.get('lang') || '').toLowerCase();

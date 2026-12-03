@@ -255,7 +255,7 @@
       $("step1").hidden = true;
       $("step2").hidden = false;
       $("name").textContent = current.name;
-      $("change").textContent = pupils ? "Ce n'est pas moi : changer de pseudo" : "Ce n'est pas moi : changer de nom";
+      $("change").textContent = pupils ? "Ce n’est pas moi\u202f: changer de pseudo" : "Ce n’est pas moi\u202f: changer de nom";
       $("continue").setAttribute("href", playHref());
       setStatus("");
       return;
@@ -263,8 +263,8 @@
 
     $("who-label").textContent = pupils ? "Choisis un pseudo (pas ton vrai nom)" : "Prénom ou pseudo";
     $("consent").textContent = pupils
-      ? "Ton pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui."
-      : "Votre prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui.";
+      ? "Ton pseudo s’affiche sur l’écran du stand, pour le classement d’aujourd’hui."
+      : "Votre prénom ou un pseudo s’affiche sur l’écran du stand, pour le classement d’aujourd’hui.";
     $("who").setAttribute("autocapitalize", pupils ? "none" : "words");
 
     $("step1").hidden = false;

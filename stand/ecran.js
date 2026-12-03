@@ -33,7 +33,7 @@
       closed: 'Stand fermé',
       partOne: 'participant·e',
       partMany: 'participant·es',
-      record: 'Record : ',
+      record: 'Record\u202f: ',
       noFenceOpen: 'Pas encore de clôture',
       noFenceClosed: 'Aucune clôture',
       emptyOpen: 'À vous de jouer',
@@ -90,7 +90,7 @@
       doorSub: 'Scan to play and record your fences',
       doorAlt: 'QR code to join the stand',
       fbTitle: 'Your feedback',
-      fbSub: 'A few one-minute questions',
+      fbSub: 'A few questions, one minute',
       fbAlt: 'QR code for the feedback survey'
     },
     es: {

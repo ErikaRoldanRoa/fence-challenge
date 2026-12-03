@@ -89,18 +89,26 @@ EXPECTED_LANGS = {
     "fr": {
         "boards": ["Grand damier 20 × 20", "Grand hexagone", "Grand triangle"],
         "closed": "Stand fermé",
+        "record": "Record\u202f: ",
+        "fbSub": "Quelques questions en une minute",
     },
     "de": {
         "boards": ["Großes Brett 20 × 20", "Großes Sechseck", "Großes Dreieck"],
         "closed": "Stand geschlossen",
+        "record": "Rekord: ",
+        "fbSub": "Ein paar Fragen in einer Minute",
     },
     "en": {
         "boards": ["Big board 20 × 20", "Big hexagon", "Big triangle"],
         "closed": "Stand closed",
+        "record": "Record: ",
+        "fbSub": "A few questions, one minute",
     },
     "es": {
         "boards": ["Tablero grande 20 × 20", "Hexágono grande", "Triángulo grande"],
         "closed": "Stand cerrado",
+        "record": "Récord: ",
+        "fbSub": "Unas preguntas en un minuto",
     },
 }
 
@@ -512,6 +520,13 @@ def main():
                             [c["name"] for c in m["cards"]] == EXPECTED_LANGS["fr"]["boards"],
                             f"[{label} open] French board names match contest badge ({[c['name'] for c in m['cards']]})",
                         )
+                        fb_sub = pg.text_content("#fbSub")
+                        rec_lines = [c["holderLine"] for c in m["cards"] if c["holder"]]
+                        check(
+                            fb_sub == EXPECTED_LANGS["fr"]["fbSub"] and bool(rec_lines)
+                            and all(r.startswith(EXPECTED_LANGS["fr"]["record"]) for r in rec_lines),
+                            f"[{label} open] questionnaire subtitle {fb_sub!r}; record lines with a narrow no-break space before the colon {rec_lines[:1]!r}",
+                        )
                         leaked = find_leaked_maxima(m["bodyText"], lab_max)
                         check(
                             not leaked and not any(c["hasSmall"] for c in m["cards"]),
@@ -793,6 +808,13 @@ def main():
                             and m_lg["closedText"] == EXPECTED_LANGS[lg]["closed"]
                             and not evaluate_layout(m_lg),
                             f"[{eng} lang={lg}] board names {got_names} and closed={m_lg['closedText']!r} with clean layout",
+                        )
+                        fb_sub = pg.text_content("#fbSub")
+                        rec_lines = [c["holderLine"] for c in m_lg["cards"] if c["holder"]]
+                        check(
+                            fb_sub == EXPECTED_LANGS[lg]["fbSub"] and bool(rec_lines)
+                            and all(r.startswith(EXPECTED_LANGS[lg]["record"]) for r in rec_lines),
+                            f"[{eng} lang={lg}] questionnaire subtitle {fb_sub!r} and record label {rec_lines[:1]!r}",
                         )
                         ctx.close()
 

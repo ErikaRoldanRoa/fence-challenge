@@ -358,8 +358,8 @@ def run_engine(pw, engine_name, base_url):
             check("#k=" not in pg.url, f"[{tag}] workshop key stripped from address bar: {pg.url}")
             check(pg.inner_text("#title") == "Salon Geometrie", f"[{tag}] stand title shown: {pg.inner_text('#title')!r}")
             check(pg.inner_text("#who-label") == "Prénom ou pseudo", f"[{tag}] adults label: {pg.inner_text('#who-label')!r}")
-            check(pg.inner_text("#consent") == "Votre prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui.", f"[{tag}] adults consent line, in vous: {pg.inner_text('#consent')!r}")
-            check(pg.inner_text("#go") == "C'est parti", f"[{tag}] submit button: {pg.inner_text('#go')!r}")
+            check(pg.text_content("#consent") == "Votre prénom ou un pseudo s’affiche sur l’écran du stand, pour le classement d’aujourd’hui.", f"[{tag}] adults consent line, in vous: {pg.text_content('#consent')!r}")
+            check(pg.text_content("#go") == "C’est parti", f"[{tag}] submit button: {pg.text_content('#go')!r}")
             check(pg.locator("link[rel=manifest]").count() == 0, f"[{tag}] stand/ carries no manifest of its own")
             check(pg.locator("meta[name=darkreader-lock]").count() == 1, f"[{tag}] stand/ carries darkreader-lock")
             check("\u2014" not in pg.inner_text("body"), f"[{tag}] no em dash on stand/")
@@ -399,7 +399,7 @@ def run_engine(pw, engine_name, base_url):
                 and pg.inner_text("#name") == "tortue"
                 and pg.inner_text("#continue") == "Continuer"
                 and pg.get_attribute("#continue", "href") == "../play/?board=hex6"
-                and pg.inner_text("#change") == "Ce n'est pas moi : changer de nom",
+                and pg.text_content("#change") == "Ce n’est pas moi\u202f: changer de nom",
                 f"[{tag}] arrival with valid ticket shows Continuer and the change-of-name link",
             )
             check(pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"[{tag}] no horizontal overflow on step 2")
@@ -451,7 +451,7 @@ def run_engine(pw, engine_name, base_url):
                 f"[{tag}] pupils prompt asks for pseudonym only, never first name: {pg.inner_text('#who-label')!r}",
             )
             check(
-                pg.inner_text("#consent") == "Ton pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui." and "vous" not in pg.inner_text("body").lower(),
+                pg.text_content("#consent") == "Ton pseudo s’affiche sur l’écran du stand, pour le classement d’aujourd’hui." and "vous" not in pg.inner_text("body").lower(),
                 f"[{tag}] pupils consent line in tu, no vous on the page: {pg.inner_text('#consent')!r}",
             )
 
@@ -478,8 +478,8 @@ def run_engine(pw, engine_name, base_url):
             pg.goto(base_url + "stand/?w=stand-pupils", wait_until="domcontentloaded")
             wait_js(pg, "() => document.body && document.body.dataset.ready === '1'")
             check(
-                pg.is_visible("#step2") and pg.inner_text("#change") == "Ce n'est pas moi : changer de pseudo",
-                f"[{tag}] a pupil coming back sees the change-of-pseudo link: {pg.inner_text('#change')!r}",
+                pg.is_visible("#step2") and pg.text_content("#change") == "Ce n’est pas moi\u202f: changer de pseudo",
+                f"[{tag}] a pupil coming back sees the change-of-pseudo link: {pg.text_content('#change')!r}",
             )
 
             # Network down WITHOUT kept answer (fresh workshop + title in link)
@@ -644,16 +644,28 @@ def run_engine(pw, engine_name, base_url):
 
         # retours/ WITH valid ticket sends visitor and updates step-0 disclosure
         pg.goto(base_url + "retours/?e=stand-survey-2026", wait_until="domcontentloaded")
-        sub_with = pg.inner_text("#w-sub0")
+        sub_with = pg.text_content("#w-sub0") or ""
         check(
-            "reliées à tes parties par un code, jamais à ton nom" in sub_with and "anonyme : ni nom, ni adresse" not in sub_with,
-            f"[{engine_name}] retours/ with ticket shows game-link disclosure: {sub_with!r}",
+            "Tes réponses sont reliées à tes parties par un code\u202f; ton pseudo n’y est pas enregistré." in sub_with
+            and "jamais" not in sub_with and "anonyme : ni nom, ni adresse" not in sub_with,
+            f"[{engine_name}] retours/ with ticket says the answers are tied to the games by a code and hold no pseudonym: {sub_with!r}",
         )
         fill_survey(pg)
         check(
             len(survey_posts) == 1 and survey_posts[0].get("visitor") == dev2,
             f"[{engine_name}] retours/ with ticket sends visitor={survey_posts[0].get('visitor') if survey_posts else None!r}",
         )
+        # The same line on the adults' stand (vous), in German (du, and Sie on the stand) and in English: a code, no name in the answers
+        for qs, want in (
+            ("&w=stand", "Vos réponses sont reliées à vos parties par un code\u202f; votre nom n’y est pas enregistré."),
+            ("&lang=de", "Deine Antworten werden über einen Code mit deinen Partien verknüpft; dein Pseudonym wird darin nicht gespeichert."),
+            ("&w=stand&lang=de", "Ihre Antworten werden über einen Code mit Ihren Partien verknüpft; Ihr Name wird darin nicht gespeichert."),
+            ("&lang=en", "Your answers are linked to your games by a code; your nickname is not stored with them."),
+            ("&w=stand&lang=en", "Your answers are linked to your games by a code; your name is not stored with them."),
+        ):
+            pg.goto(base_url + "retours/?e=stand-survey-2026" + qs, wait_until="domcontentloaded")
+            sub = pg.text_content("#w-sub0") or ""
+            check(want in sub and not re.search(r"jamais|nie mit|never to", sub), f"[{engine_name}] retours/ {qs} with ticket: {sub!r}")
 
         # Advance past closes -> ticket is dropped on the next page, and retours/ without ticket omits visitor
         pg.clock.set_fixed_time(AFTER_CLOSES)
