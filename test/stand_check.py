@@ -502,7 +502,7 @@ def run_engine(pw, engine_name, base_url):
             f"[{engine_name}] triangle-lab notes fence under scoreKey 'tri10' with player 1's identity: {q1}",
         )
 
-        # Return to stand/ and click « Changer de joueur » -> Player 2 ("renard")
+        # Return to stand/ and click "Changer de joueur" -> Player 2 ("renard")
         pg.goto(base_url + "stand/?w=stand-live", wait_until="domcontentloaded")
         wait_js(pg, "() => document.body && document.body.dataset.ready === '1'")
         pg.click("#change")
