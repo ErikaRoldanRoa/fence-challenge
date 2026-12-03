@@ -16,6 +16,41 @@
     <link rel="stylesheet" href="../play-ui.css?v=20261019a" />
     <link rel="stylesheet" href="../lab-tip.css?v=20261020c" />
     <link rel="stylesheet" href="hub.css?v=20261020c" />
+    <style>
+      .hero {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin: -36px 0 -14px;
+      }
+      .hero .brand {
+        margin-bottom: 0;
+      }
+      .hero .author-credit {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 8px;
+        color: var(--text);
+        font-size: clamp(15px, 0.85rem + 0.45vw, 21px);
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        text-decoration: none;
+        text-underline-offset: 3px;
+      }
+      .hero .author-credit:hover,
+      .hero .author-credit:focus-visible {
+        text-decoration: underline;
+      }
+      @media (max-width: 760px) {
+        .hero {
+          margin: -14px 0 -8px;
+        }
+      }
+    </style>
     <script src="../i18n.js?v=20261111es"></script>
     <script src="i18n.js?v=20261020a"></script>
       <link rel="manifest" href="../manifest.json" />
@@ -38,6 +73,7 @@
     <main class="hub">
       <header class="hero">
         <a class="brand" href="../" data-i18n-title="mh.brandTip" title="The first Fence Challenge: three missions">Fence Challenge</a>
+        <a class="author-credit" href="https://erikaroldan.net" target="_blank" rel="noopener">Dr. Erika Roldán Roa</a>
         <h1 class="visually-hidden" data-i18n="mh.question">How much can a fence enclose?</h1>
       </header>
 
@@ -143,7 +179,7 @@
         </ul>
       </section>
 
-      <p class="signature"><span data-i18n="mh.credit">by</span> <span class="tlm">THE LEARNING MACHINE</span> · <span class="ceo">CEO</span> <a href="https://erikaroldan.net" target="_blank" rel="noopener" data-i18n-title="mh.creditTip" title="Erika Roldan’s website">Dr. Erika Roldan</a></p>
+      <p class="signature"><span data-i18n="mh.credit">by</span> <span class="tlm">THE LEARNING MACHINE</span> · <span class="ceo">CEO</span> <a href="https://erikaroldan.net" target="_blank" rel="noopener" data-i18n-title="mh.creditTip" title="Erika Roldan’s website">Dr. Erika Roldán Roa</a></p>
     </main>
 
     <!-- The manual: everything the board leaves to the bubbles, written out. -->

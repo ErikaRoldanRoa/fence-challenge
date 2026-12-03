@@ -297,6 +297,12 @@
         .icon{position:relative;}
         .icon::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);}
       }
+      .hero{padding:8px 0 6px;}
+      .hero .author-credit{display:flex;align-items:center;justify-content:center;width:fit-content;min-height:44px;min-width:44px;margin:2px auto 0;padding:0 8px;color:var(--text);font-size:clamp(15px,0.85rem + 0.45vw,21px);font-weight:700;line-height:1.2;white-space:nowrap;text-decoration:none;text-underline-offset:3px;}
+      .hero .author-credit:hover,.hero .author-credit:focus-visible{text-decoration:underline;}
+      .hero .cite{margin-top:4px;}
+      .rack{margin-top:24px;}
+      @media(max-width:520px){.rack{margin-top:16px;}}
     </style>
     <script src="i18n.js"></script>
       <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -311,6 +317,7 @@
     <main>
       <header class="hero">
         <h1>Fence Challenge</h1>
+        <a class="author-credit" href="https://erikaroldan.net" target="_blank" rel="noopener">Dr. Erika Roldán Roa</a>
         <a class="cite" href="https://doi.org/10.1515/dmvm-2025-0056" target="_blank" rel="noopener"
            data-i18n-data-tip="hub.citeTip" data-tip="Langlois-Rémillard, Müßig, Roldán. Maximale Zäune mit Polyformen. DMVM Mitteilungen 33(3), 187–199, 2025."
          data-i18n="hub.citeChip">♦ LRMR25 · DMVM 2025</a>
@@ -450,7 +457,7 @@
     </main>
 
     <div class="floatCredit">
-      <span data-i18n="hub.credit">par</span> <span class="tlm">THE LEARNING MACHINE</span> · <span class="ceo">CEO</span> <a href="https://erikaroldan.net" target="_blank" rel="noopener">Dr. Erika Roldán</a>
+      <span data-i18n="hub.credit">par</span> <span class="tlm">THE LEARNING MACHINE</span> · <span class="ceo">CEO</span> <a href="https://erikaroldan.net" target="_blank" rel="noopener">Dr. Erika Roldán Roa</a>
     </div>
 
     <div id="hubLive" class="sr-only" role="status" aria-live="polite"></div>
