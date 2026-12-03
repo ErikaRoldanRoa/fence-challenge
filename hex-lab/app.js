@@ -7,6 +7,7 @@ const SQRT3_HALF = SQRT3 / 2;
 
 // The board the camera reads for this lab (see ../camera/boards.js).
 const CAMERA_BOARD = "hex6";
+window.FC_CAMERA_BOARD = CAMERA_BOARD;
 // Space kept between the piece chips, the screen edges and the controls.
 const EDGE_GAP = 4;
 // The least space between a chip and a control next to the ring.

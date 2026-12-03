@@ -57,10 +57,12 @@
   const liveUnlocked = {};
   const CARD_TITLE = { sq: "hub.sqTitle", hex: "hub.hexTitle", tri: "hub.triTitle" };
   const CARD_UNLOCKED = { sq: "hub.unlockedSq", hex: "hub.unlockedHex", tri: "hub.unlockedTri" };
+  const PAPER_BOARD = { sq: "sq9", hex: "hex5", tri: "tri4" };
   function noteArea(card, info) {
     window.clearTimeout(liveTimers[card]);
     liveTimers[card] = window.setTimeout(() => {
-      if (isFence(info) && window.FenceContest) window.FenceContest.note(card, info.area);   // contest mode only (contest.js)
+      const key = window.FenceBoards && typeof window.FenceBoards.scoreKey === "function" ? window.FenceBoards.scoreKey(PAPER_BOARD[card]) : null;
+      if (isFence(info) && key && window.FenceContest) window.FenceContest.note(key, info.area);   // contest mode only (contest.js)
       const vars = { card: i18n.t(CARD_TITLE[card]), n: info.area, k: info.regionCount };
       let key = "hub.liveOpen";
       if (info.cornerLeak) key = "hub.liveLeak";
@@ -440,7 +442,6 @@
   // unexpected leaves the board as it was.
   const PAPER_KEY = "fc-paper-import";
   const LANG_CLEARANCE = 72; // px, matches article.pCard scroll-margin-top
-  const PAPER_BOARD = { sq: "sq9", hex: "hex5", tri: "tri4" };
   function checkPlacements(card, boardId, list) {
     const root = document.getElementById("engine-" + card);
     const engine = root && root._engine;

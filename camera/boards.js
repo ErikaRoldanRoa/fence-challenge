@@ -361,7 +361,24 @@
     return !(def.layout && def.layout.v === 1);
   }
 
+  const SCORE_KEYS = {
+    sq9: "sq",
+    hex5: "hex",
+    tri4: "tri",
+    sq20: "sq20",
+    hex6: "hex6",
+    "sq20-classic": "sq20",
+    tri8: "tri10",
+  };
+
+  /* The game's server key for a sheet, from handsOverTo(id) (null -> null). */
+  function scoreKey(id) {
+    const to = handsOverTo(id);
+    return to !== null && Object.prototype.hasOwnProperty.call(SCORE_KEYS, to) ? SCORE_KEYS[to] : null;
+  }
+
   return {
+    scoreKey,
     BOARDS,
     CORNERS,
     LATTICES,

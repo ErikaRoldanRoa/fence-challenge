@@ -7,6 +7,7 @@ const SQRT3 = Math.sqrt(3);
 const SQRT3_HALF = SQRT3 / 2;
 // The board the camera reads for this lab (see ../camera/boards.js).
 const CAMERA_BOARD = "tri8";
+window.FC_CAMERA_BOARD = CAMERA_BOARD;
 const MARKER_COLORS = [
   "#ff5b7f",
   "#ff9d1e",

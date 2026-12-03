@@ -8,11 +8,29 @@
  * says « jeu libre ». */
 (() => {
   "use strict";
-  // Loaded by the hub (index.html) and by the three labs of the printed boards (data-board sq20, hex6, tri10).
+  // Loaded by the hub (index.html) and by the three labs of the printed boards (the page's camera board decides the contest key).
   const VERSION = "2026-10-21a"; // = cigales/version.txt, bumped with every contest release
   const me = document.currentScript;
   const ROOT = me ? new URL(".", me.src).href : "";
-  const LAB = me && me.dataset.board;
+  const pageLab = (() => {
+    const m = /\/(square-lab|hex-lab|triangle-lab)(?:\/|$)/.exec(location.pathname);
+    return m ? m[1] : "";
+  })();
+  const IS_LAB = !!pageLab;
+  const labCameraBoard = () => {
+    if (typeof window.FC_CAMERA_BOARD === "string" && window.FC_CAMERA_BOARD) return window.FC_CAMERA_BOARD;
+    const B = window.FenceBoards;
+    if (B && Array.isArray(B.BOARDS) && pageLab) {
+      const hit = B.BOARDS.find((b) => b.home && b.home.page === pageLab && (!b.current || b.current === b.id) && b.geometry === "printed");
+      if (hit) return hit.id;
+    }
+    return "";
+  };
+  const labKey = () => {
+    const cam = labCameraBoard();
+    const B = window.FenceBoards;
+    return cam && B && typeof B.scoreKey === "function" ? (B.scoreKey(cam) || "") : "";
+  };
   let ctx = null;
   try { ctx = JSON.parse(localStorage.getItem("fc-contest") || "null"); } catch (e) { ctx = null; }
   if (!ctx || !ctx.workshop || !ctx.device || !ctx.name) return;
@@ -40,7 +58,7 @@
     "text-decoration:none;box-shadow:0 0 18px -6px #ffd24a;white-space:nowrap;max-width:calc(100vw - 180px);overflow:hidden;text-overflow:ellipsis}" +
     ".pCard .icon.kit,.pCard .pMenuSep{display:none!important}" +
     ".pCard .pStatus{position:sticky;bottom:8px;z-index:6;padding:6px;margin:0 -6px;border-radius:999px;background:rgba(13,17,23,.88);backdrop-filter:blur(4px)}" +
-    (LAB ? ".fc-contest{left:50%;top:auto;bottom:6px;transform:translateX(-50%);max-width:calc(100vw - 24px)}.fc-contest.pop{animation:none}" : "") +
+    (IS_LAB ? ".fc-contest{left:50%;top:auto;bottom:6px;transform:translateX(-50%);max-width:calc(100vw - 24px)}.fc-contest.pop{animation:none}" : "") +
     ".fc-contest.upd{border-color:#6dff7a;box-shadow:0 0 22px -4px #6dff7a}" +
     ".fc-contest b{color:#ffd24a}.fc-contest.pop{animation:fcpop .7s}@keyframes fcpop{30%{transform:scale(1.15)}}" +
     ".fc-party{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:72;pointer-events:none;padding:10px 22px;border-radius:999px;" +
@@ -64,7 +82,7 @@
     const cup = (board ? held[board] : Object.values(held).some(Boolean)) ? " 🏆" : "";
     badge.innerHTML = "🏁 " + ctx.name.replace(/[<>&]/g, "") + (over() ? " · " + TXT.free + (n ? " · " + TXT.record_ + " <b>" + n + "</b>" : "") : n ? " · " + TXT.record_ + " <b>" + n + "</b>" + cup : " · concours");
   };
-  show(LAB);
+  show(labKey());
 
   const frame = document.createElement("iframe");
   frame.src = ROOT + "cigales/sync.html";
@@ -84,6 +102,7 @@
     }
   };
   if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
+  if (IS_LAB) addEventListener("DOMContentLoaded", () => show(labKey()));
 
   // The camera reads whichever printed board is in view: another board's marks take the phone to
   // that board's own place, its camera open (19.10: the 9 x 9 and the 20 x 20 from the same button).
@@ -124,7 +143,7 @@
 
   // In a lab: every verdict goes through the shared rule (fence-analysis.js), on screen or by the
   // camera; once the board has been still for a moment, a closed fence is a candidate record.
-  if (LAB && window.FenceAnalysis && typeof window.FenceAnalysis.analyze === "function") {
+  if (IS_LAB && window.FenceAnalysis && typeof window.FenceAnalysis.analyze === "function") {
     const analyze = window.FenceAnalysis.analyze;
     // The camera judges every frame: the same fence again keeps its pending count, so a fence
     // held under the camera is counted 900 ms after it is first seen.
@@ -136,7 +155,11 @@
         if (fence && r.area === pending) return r;
         clearTimeout(timer);
         pending = fence ? r.area : 0;
-        if (fence) timer = setTimeout(() => { pending = 0; window.FenceContest.note(LAB, r.area); }, 900);
+        if (fence) timer = setTimeout(() => {
+          pending = 0;
+          const k = labKey();
+          if (k && window.FenceContest) window.FenceContest.note(k, r.area);
+        }, 900);
       } catch (e) {}
       return r;
     };
@@ -205,7 +228,7 @@
     if (r && typeof r.board === "string") {
       held[r.board] = !!r.leader;
       if (r.leader && r.record) trophy(r.board, r.area);
-      show(LAB);
+      show(labKey());
     }
     if (e.data.fcClosed) { for (const k of Object.keys(held)) held[k] = false; show(LAB); }
   });
@@ -222,17 +245,20 @@
   window.FenceContest = {
     placeOf,
     note(board, area) {
+      const B = window.FenceBoards;
+      const key = B && B.get && B.get(board) && typeof B.scoreKey === "function" ? B.scoreKey(board) : board;
+      if (!key) return;
       const free = over();
-      if (free) { if (area === lastFree[board]) return; lastFree[board] = area; }   // after the end every new closed fence is sent (the server keeps it apart from the ranking)
-      else if (!(area > (best[board] || 0))) return;                                  // during the contest only a new personal best is
-      const was = best[board] || 0, personal = area > was;
-      if (personal) { best[board] = area; write(BEST, best); }
-      const q = read(QUEUE, []).filter((r) => !(r.workshop === ctx.workshop && r.board === board));
-      q.push({ workshop: ctx.workshop, board, area });
+      if (free) { if (area === lastFree[key]) return; lastFree[key] = area; }   // after the end every new closed fence is sent (the server keeps it apart from the ranking)
+      else if (!(area > (best[key] || 0))) return;                                  // during the contest only a new personal best is
+      const was = best[key] || 0, personal = area > was;
+      if (personal) { best[key] = area; write(BEST, best); }
+      const q = read(QUEUE, []).filter((r) => !(r.workshop === ctx.workshop && r.board === key));
+      q.push({ workshop: ctx.workshop, board: key, area });
       write(QUEUE, q);
-      show(board);
+      show(key);
       badge.classList.remove("pop"); void badge.offsetWidth; badge.classList.add("pop");
-      if (personal) party(board, area, was);
+      if (personal) party(key, area, was);
       try { frame.contentWindow.postMessage("fc-contest-sync", location.origin); } catch (e) {}
     },
   };
