@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Browser checks for stand/ (visitor door), ticket expiry across pages, per-entry
 score attribution across player switches, lab scoreKey derivation, and retours/
-visitor linking, in Chromium, WebKit and Firefox at 390x844 and 1280x800.
+visitor linking, in Chromium, WebKit and Firefox at 390x844 and 1280x800; and the same visit in a browser that
+refuses storage (the door, the visit page, the questionnaire and the queue's sender raise nothing), with its control.
 
 Usage:
   python3 test/stand_check.py [base-url] [outdir]
@@ -216,6 +217,98 @@ def probe_expiry_and_attribution(browser, engine_name, base_url):
         "queue_entry_keys": sorted(q_before[0].keys()) if q_before else [],
         "sent_as": (sent_p1[0].get("name"), sent_p1[0].get("device")) if sent_p1 else None,
     }
+
+
+BLOCKED_STORAGE = "Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });"
+GUARDED_LOCAL = 'try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; }'
+MEM_QUEUE_READ = "    if (memQueue) return memQueue.slice();\n"
+MEM_QUEUE_WRITE = "memQueue = q.slice();"
+
+
+def probe_storage_refused(browser, engine_name, base_url, unguarded=False, old_queue=False):
+    """A browser that refuses storage (Safari with cookies blocked), where reading window.localStorage throws: the door
+    still lets the visitor in, the visit page opens its lab, the questionnaire still sends, and the queue's sender page
+    loads, none of them raising. unguarded=True serves stand/ticket.js with local() handing over the global as it is
+    (how the pages read it before): the control. old_queue=True opens the questionnaire alone, served with its queue in
+    storage only (as before): the control of its part."""
+    ctx, errs, attach = make_context(browser, engine_name, (390, 844))
+    ctx.add_init_script(BLOCKED_STORAGE)
+    posts = []
+    res = {"door": False, "play": False, "survey": False}
+
+    def handle(route):
+        req = route.request
+        hdr = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json"}
+        if req.method == "OPTIONS":
+            route.fulfill(status=204, headers=hdr)
+            return
+        if req.method == "GET":
+            qs = parse_qs(urlparse(req.url).query)
+            if qs.get("action") == ["getStand"]:
+                route.fulfill(status=200, headers=hdr, body=json.dumps({
+                    "status": "ok", "workshop": "stand-refused", "title": "Stand Maths",
+                    "opens": "2026-12-03T09:00:00+01:00", "closes": "2026-12-03T18:00:00+01:00",
+                    "boards": ["hex6", "sq20"], "feedback": "stand-survey-2026", "audience": "adults",
+                }))
+                return
+            route.fulfill(status=200, headers=hdr, body=json.dumps({"status": "ok"}))
+            return
+        body = json.loads(req.post_data or "{}")
+        if body.get("action") == "submitSurvey":
+            posts.append(body)
+            route.fulfill(status=200, headers=hdr, body=json.dumps({"status": "ok", "survey_id": "sv-2"}))
+            return
+        route.fulfill(status=200, headers=hdr, body=json.dumps({"status": "ok"}))
+
+    ctx.route("https://script.google.com/**", handle)
+    if unguarded:
+        res["variant"] = False
+
+        def ticket(route):
+            resp = route.fetch()
+            text = resp.text()
+            res["variant"] = GUARDED_LOCAL in text
+            route.fulfill(response=resp, body=text.replace(GUARDED_LOCAL, "return localStorage;"))
+
+        ctx.route("**/stand/ticket.js*", ticket)
+    if old_queue:
+        res["variant"] = False
+
+        def page(route):
+            resp = route.fetch()
+            text = resp.text()
+            res["variant"] = MEM_QUEUE_READ in text and MEM_QUEUE_WRITE in text
+            route.fulfill(response=resp, body=text.replace(MEM_QUEUE_READ, "").replace(MEM_QUEUE_WRITE, "memQueue = null;"))
+
+        ctx.route(re.compile(r"/retours/(index\.html)?(\?|$)"), page)
+    pg = ctx.new_page()
+    attach(pg)
+    pg.clock.set_fixed_time(OPEN_NOW)
+    try:
+        if not old_queue:
+            pg.goto(base_url + "stand/?w=stand-refused#k=secretkey9", wait_until="domcontentloaded")
+            wait_js(pg, "() => document.body && document.body.dataset.ready === '1'", 6000)
+            pg.fill("#who", "loutre")
+            with pg.expect_navigation(timeout=8000):
+                pg.click("#go")
+            res["door"] = "/play/?board=hex6" in pg.url
+            pg.wait_for_timeout(1500)
+            res["play"] = bool(pg.evaluate(
+                "(() => { const f = document.getElementById('visit-frame'); try { return !!f && "
+                "f.contentDocument.readyState === 'complete' && /\\/hex-lab\\/index\\.html$/.test(f.contentWindow.location.pathname); } "
+                "catch (e) { return false; } })()"))
+        pg.goto(base_url + "retours/?e=stand-survey-2026", wait_until="domcontentloaded")
+        fill_survey(pg)
+        pg.wait_for_timeout(600)
+        res["survey"] = len(posts) == 1 and "visitor" not in posts[0]
+        if not old_queue:
+            pg.goto(base_url + "cigales/sync.html", wait_until="load")
+            pg.wait_for_timeout(500)
+    except Exception as e:
+        res["stopped"] = str(e).splitlines()[0][:120]
+    finally:
+        ctx.close()
+    return res, errs
 
 
 def run_engine(pw, engine_name, base_url):
@@ -589,6 +682,17 @@ def run_engine(pw, engine_name, base_url):
         # Verify positive probe on current checkout
         exp_ok, attr_ok, _ = probe_expiry_and_attribution(browser, engine_name, base_url)
         check(exp_ok and attr_ok, f"[{engine_name}] probe_expiry_and_attribution passes on current branch")
+
+        # Storage refused: nothing raises, the visit goes on without a ticket; the control serves local() unguarded
+        res, serrs = probe_storage_refused(browser, engine_name, base_url)
+        check(res["door"] and res["play"] and res["survey"] and "stopped" not in res and not serrs,
+              f"[{engine_name}] storage refused: the door lets the visitor in, the visit page opens its lab, the questionnaire sends, no error {res} {serrs[:2]}")
+        res, serrs = probe_storage_refused(browser, engine_name, base_url, unguarded=True)
+        check(res.get("variant") and any("blocked" in e for e in serrs),
+              f"[{engine_name}] control: with local() unguarded, the same visit raises 'blocked' {res} {serrs[:1]}")
+        res, serrs = probe_storage_refused(browser, engine_name, base_url, old_queue=True)
+        check(res.get("variant") and not res["survey"] and "stopped" not in res,
+              f"[{engine_name}] control: with its queue in storage only, the questionnaire sends nothing {res}")
     finally:
         browser.close()
 

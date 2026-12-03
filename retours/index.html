@@ -219,7 +219,7 @@
   var visitKind = ADULT_STAND ? 'stand' : (CONTEST ? 'concours' : 'atelier');
   var ticket = null;
   function syncTicket() {
-    ticket = window.FenceTicket ? window.FenceTicket.read(localStorage, Date.now()) : null;
+    ticket = window.FenceTicket ? window.FenceTicket.read(window.FenceTicket.local(), Date.now()) : null;
     document.getElementById('w-sub0').textContent = ticket ? LINKED_SUB0[subLang][visitKind] : baseSub0;
     return ticket;
   }
@@ -334,8 +334,15 @@
     if (tk && typeof tk.device === 'string' && tk.device) out.visitor = tk.device;
     return out;
   }
-  function readQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (e) { return []; } }
-  function writeQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {} }
+  // Where the browser refuses storage, the answers wait in memory while the page stays open.
+  var memQueue = null;
+  function readQueue() {
+    if (memQueue) return memQueue.slice();
+    try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function writeQueue(q) {
+    try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); memQueue = null; } catch (e) { memQueue = q.slice(); }
+  }
   function post(body) {
     var ac = null, timer = null;
     try { ac = new AbortController(); timer = setTimeout(function () { ac.abort(); }, 15000); } catch (e) {}

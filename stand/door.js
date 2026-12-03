@@ -107,7 +107,7 @@
   }
 
   var params = new URLSearchParams(window.location.search);
-  var initialValid = T ? T.read(localStorage, Date.now()) : null;
+  var initialValid = T ? T.read(T.local(), Date.now()) : null;
   var W = cleanId(params.get("w")) || (initialValid ? cleanId(initialValid.workshop) : "");
   var linkTitle = cleanTitle(params.get("title") || params.get("t"));
   var keptKey = "";
@@ -226,7 +226,7 @@
 
   function render() {
     var now = Date.now();
-    var active = T ? T.read(localStorage, now) : null;
+    var active = T ? T.read(T.local(), now) : null;
     if (!W) {
       $("step1").hidden = true;
       $("step2").hidden = true;
@@ -241,7 +241,7 @@
     document.title = "Fence Challenge · " + $("title").textContent;
 
     if (isStandClosed(face, now)) {
-      if (active && active.workshop === W && T) T.remove(localStorage);
+      if (active && active.workshop === W && T) T.remove(T.local());
       $("step1").hidden = true;
       $("step2").hidden = true;
       setStatus("Ce stand est fermé.");
@@ -289,7 +289,7 @@
       render();
       return;
     }
-    var active = T ? T.read(localStorage, now) : null;
+    var active = T ? T.read(T.local(), now) : null;
     var current = active && active.workshop === W ? active : null;
     key = key || pickKey(W, current);
     if (!name || !key) return;
@@ -309,7 +309,7 @@
       back: window.location.pathname + window.location.search,
     };
     if (face.freePlay) ticket.freePlay = true;
-    if (T) T.write(localStorage, ticket);
+    if (T) T.write(T.local(), ticket);
     switching = false;
 
     var target = playHref();
@@ -335,7 +335,7 @@
   });
 
   window.addEventListener("hashchange", function () {
-    key = pickKey(W, T ? T.read(localStorage, Date.now()) : null) || key;
+    key = pickKey(W, T ? T.read(T.local(), Date.now()) : null) || key;
     render();
   });
 

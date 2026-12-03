@@ -33,7 +33,7 @@
   };
 
   const T = window.FenceTicket;
-  const initial = T ? T.read(localStorage, Date.now(), { allowFreePlay: true, withState: true }) : null;
+  const initial = T ? T.read(T.local(), Date.now(), { allowFreePlay: true, withState: true }) : null;
   if (!initial) return;
   const ctx = initial.ticket;
   const BEST = "fc-contest-best-" + ctx.workshop + ":" + ctx.device, QUEUE = "fc-contest-queue";
@@ -100,7 +100,7 @@
     const st = T ? T.state(ctx, Date.now()) : null;
     if (!st) {
       dropped = true;
-      if (T) T.remove(localStorage);
+      if (T) T.remove(T.local());
       if (badge.isConnected) badge.remove();
       if (frame.isConnected) frame.remove();
       if (css.isConnected) css.remove();

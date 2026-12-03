@@ -9,7 +9,7 @@
   async function flush() {
     if (busy) { again = true; return; } busy = true; again = false;
     try {
-      const ctx = window.FenceTicket ? window.FenceTicket.read(localStorage, Date.now(), { allowFreePlay: true }) : null;
+      const ctx = window.FenceTicket ? window.FenceTicket.read(window.FenceTicket.local(), Date.now(), { allowFreePlay: true }) : null;
       const items = read('fc-contest-queue', []);
       if (!Array.isArray(items) || !items.length) return;
       for (const r of items) {

@@ -6,6 +6,9 @@
  * valid only on its created calendar day in Europe/Zurich; a ticket with
  * neither closes nor created is invalid. Every reader removes an invalid
  * ticket from storage.
+ *
+ * Callers pass FenceTicket.local(), never the global localStorage, whose
+ * getter throws where the browser refuses storage.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
@@ -171,6 +174,13 @@
     try { storage.setItem(KEY, JSON.stringify(ticket)); } catch (e) {}
   }
 
+  /* The page's localStorage, or null where the browser refuses storage: there,
+   * reading window.localStorage itself throws, before read, write or remove
+   * could catch anything. */
+  function local() {
+    try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; }
+  }
+
   return {
     KEY: KEY,
     parseInstant: parseInstant,
@@ -181,5 +191,6 @@
     read: read,
     write: write,
     remove: remove,
+    local: local,
   };
 });

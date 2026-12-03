@@ -204,5 +204,26 @@ const oldContestRule = {
 const controlErrs = runValiditySuite(oldContestRule);
 check(controlErrs.length >= 5, "negative control (old 22.10 contest.js rule) fails " + controlErrs.length + " checks: " + controlErrs.join(" | "));
 
+// Storage refused (Safari with cookies blocked, a sandboxed frame): reading the global localStorage itself throws,
+// before read, write or remove can catch it. local() hands them null instead, and every caller passes it.
+{
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { get() { throw new Error("blocked"); }, configurable: true });
+  let direct = "";
+  try { void localStorage; } catch (e) { direct = e.message; }
+  let viaLocal = "";
+  try {
+    FenceTicket.write(FenceTicket.local(), { workshop: "w", device: "d", name: "n", created: Date.now() });
+    FenceTicket.remove(FenceTicket.local());
+    viaLocal = String(FenceTicket.read(FenceTicket.local(), Date.now()));
+  } catch (e) { viaLocal = "throws " + e.message; }
+  if (saved) Object.defineProperty(globalThis, "localStorage", saved); else delete globalThis.localStorage;
+  check(direct === "blocked" && viaLocal === "null",
+    "storage refused: read, write and remove through local() raise nothing (" + viaLocal + "; control: reading localStorage itself throws '" + direct + "')");
+}
+const passStorage = ["contest.js", "stand/door.js", "retours/index.html", "cigales/sync.html"].filter(
+  (f) => /\b(?:read|write|remove)\(\s*localStorage\b/.test(fs.readFileSync(path.join(ROOT, f), "utf8")));
+check(passStorage.length === 0, "every ticket caller passes FenceTicket.local(), never localStorage itself " + JSON.stringify(passStorage));
+
 console.log("\nticket: " + (count - failures.length) + "/" + count + " passed");
 process.exit(failures.length ? 1 : 0);
