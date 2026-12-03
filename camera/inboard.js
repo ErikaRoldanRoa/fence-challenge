@@ -52,6 +52,9 @@
   const LOCK_ERROR = 2.5; // and how well they must agree (pixels of the read frame)
   const LOST_MS = 1000; // without the board this long, the camera picture comes back
   const STEADY_MS = 200; // the drawing brightens again once the view is steady this long
+  const STRAY_HOLD_MS = 1050; // unexplained cells on a still view are read out after ~1.5 s total
+  const MOVE_JUMP_PX = 6; // corner-mark shift (640-px frame) that counts as camera movement
+  const MOVE_HOLD_MS = 350;
   const READ_FAILS_MAX = 10; // frames in a row that could not be read before saying so
   const FIND_ANNOUNCE_MS = 1000; // "show the corners" is read out only if it lasts
   const MESH_2D_MAX = 400; // Canvas 2D: more cell triangles than this use a coarser mesh
@@ -103,6 +106,8 @@
       "cam.in.none": "Aucune caméra trouvée sur cet appareil.",
       "cam.in.unsupported": "Ce navigateur ne peut pas ouvrir la caméra ici.",
       "cam.in.reader": "L’image ne peut pas être lue pour l’instant. Recharge la page pour réessayer.",
+      "cam.s.center": "Place tes pièces dans l’hexagone central.",
+      "cam.s.stray": "Une pièce n’est pas sur ses cases" + NB + ": redresse celle qui clignote.",
     },
     de: {
       "cam.videoLabel": "Kamerabild, dein Zaun ist darüber gezeichnet",
@@ -121,6 +126,8 @@
       "cam.in.none": "Auf diesem Gerät wurde keine Kamera gefunden.",
       "cam.in.unsupported": "Dieser Browser kann die Kamera hier nicht öffnen.",
       "cam.in.reader": "Das Bild lässt sich gerade nicht lesen. Lade die Seite neu, um es noch einmal zu versuchen.",
+      "cam.s.center": "Lege deine Teile in das mittlere Sechseck.",
+      "cam.s.stray": "Ein Teil liegt nicht auf seinen Feldern: Richte das blinkende gerade aus.",
     },
     en: {
       "cam.videoLabel": "Camera picture with your fence drawn over it",
@@ -139,6 +146,8 @@
       "cam.in.none": "No camera was found on this device.",
       "cam.in.unsupported": "This browser cannot open the camera here.",
       "cam.in.reader": "The picture cannot be read right now. Reload the page to try again.",
+      "cam.s.center": "Put your pieces inside the central hexagon.",
+      "cam.s.stray": "A piece is off its cells: straighten the one that blinks.",
     },
     es: {
       "cam.videoLabel": "Imagen de la cámara con tu valla dibujada encima",
@@ -157,6 +166,8 @@
       "cam.in.none": "No se ha encontrado ninguna cámara en este dispositivo.",
       "cam.in.unsupported": "Este navegador no puede abrir la cámara aquí.",
       "cam.in.reader": "Ahora mismo no se puede leer la imagen. Recarga la página para volver a intentarlo.",
+      "cam.s.center": "Coloca tus piezas dentro del hexágono central.",
+      "cam.s.stray": "Una pieza no está sobre sus casillas: endereza la que parpadea.",
     },
   };
 
@@ -518,6 +529,14 @@
       anim: 0,
       findTimer: 0,
       announced: "",
+      guideShown: false,
+      guideKey: "",
+      pageAnnounced: "",
+      prevMarkers: null,
+      prevBoard: null,
+      movingUntil: 0,
+      unexplainedSince: 0,
+      strayActive: false,
       hostPosition: null,
       listeners: [],
       observer: null,
@@ -582,6 +601,22 @@
     veil.setAttribute("aria-hidden", "true");
     const shield = make("div", "fc-inboard-shield");
     shield.setAttribute("aria-hidden", "true");
+    const guide = make("p", "fc-inboard-guide");
+    guide.hidden = true;
+    guide.style.position = "absolute";
+    guide.style.margin = "0";
+    guide.style.padding = "6px 12px";
+    guide.style.borderRadius = "999px";
+    guide.style.background = "rgba(7, 6, 10, 0.84)";
+    guide.style.border = "1px solid rgba(72, 208, 255, 0.65)";
+    guide.style.color = "#eef8ff";
+    guide.style.fontSize = "13px";
+    guide.style.lineHeight = "1.3";
+    guide.style.textAlign = "center";
+    guide.style.transform = "translate(-50%, -100%)";
+    guide.style.pointerEvents = "none";
+    guide.style.zIndex = "2";
+    guide.style.display = "none";
     const busyIcon = make("span", "fc-inboard-busy");
     busyIcon.setAttribute("aria-hidden", "true");
     busyIcon.innerHTML = ICONS.camera;
@@ -593,7 +628,7 @@
     const live = make("p", "fc-inboard-sr");
     live.setAttribute("role", "status");
     live.setAttribute("aria-live", "polite");
-    wrap.append(video, view, veil, over, shield, busyIcon, act, label, live);
+    wrap.append(video, view, veil, over, shield, guide, busyIcon, act, label, live);
 
     let mesh = null;
     try {
@@ -655,6 +690,45 @@
         act.title = t("cam.resume");
       }
       label.setAttribute("aria-label", t("cam.videoLabel"));
+      syncGuide();
+    }
+
+    function sayGuide(key, text) {
+      if (!text) return;
+      s.guideKey = key;
+      if (text === s.pageAnnounced) return;
+      s.pageAnnounced = text;
+      if (o.announce !== false) {
+        say(text);
+        return;
+      }
+      const region = doc.getElementById("status") || doc.getElementById("game-status");
+      if (region) region.textContent = text;
+    }
+
+    function syncGuide() {
+      const show = !s.closed && s.locked && s.outside && s.state === "locked";
+      const stray = !show && !s.closed && s.locked && s.strayActive && s.state === "locked";
+      guide.hidden = !show;
+      guide.style.display = show ? "block" : "none";
+      if (show) {
+        const msg = t("cam.s.center");
+        guide.textContent = msg;
+        if (doc.documentElement) doc.documentElement.dataset.guide = "center";
+        s.guideShown = true;
+        sayGuide("center", msg);
+      } else {
+        if (s.guideShown && doc.documentElement && doc.documentElement.dataset.guide === "center") {
+          delete doc.documentElement.dataset.guide;
+        }
+        s.guideShown = false;
+        if (stray) {
+          sayGuide("stray", t("cam.s.stray"));
+        } else if (s.guideKey === "center" || s.guideKey === "stray") {
+          s.guideKey = "";
+          s.pageAnnounced = "";
+        }
+      }
     }
 
     // One polite line for screen readers; the window itself has no text.
@@ -1103,7 +1177,39 @@
 
     function unlock() {
       s.locked = false;
+      s.outside = false;
+      s.prevMarkers = null;
+      s.prevBoard = null;
+      s.movingUntil = 0;
+      s.unexplainedSince = 0;
+      s.strayActive = false;
       s.shown = null;
+      syncGuide();
+    }
+
+    function updateMotion(result, now) {
+      if (!result || !result.H || !Array.isArray(result.markers)) {
+        s.prevMarkers = null;
+        s.prevBoard = null;
+        return;
+      }
+      const cur = new Map();
+      let maxJump = 0;
+      for (const m of result.markers) {
+        const cs = m && m.imageCorners;
+        if (!cs || cs.length !== 4) continue;
+        const cx = (cs[0].x + cs[1].x + cs[2].x + cs[3].x) / 4;
+        const cy = (cs[0].y + cs[1].y + cs[2].y + cs[3].y) / 4;
+        const key = m.id + ":" + m.corner;
+        cur.set(key, { x: cx, y: cy });
+        if (s.prevMarkers && s.prevBoard === result.boardId && s.prevMarkers.has(key)) {
+          const p = s.prevMarkers.get(key);
+          maxJump = Math.max(maxJump, Math.hypot(cx - p.x, cy - p.y));
+        }
+      }
+      s.prevMarkers = cur;
+      s.prevBoard = result.boardId;
+      if (result.fresh === false || maxJump >= MOVE_JUMP_PX) s.movingUntil = now + MOVE_HOLD_MS;
     }
 
     function accept(result, got, now) {
@@ -1117,7 +1223,8 @@
       const ours = result.boardId === boardId;
       if (ours) {
         s.result = result;
-        s.outside = !!result.sheetId && offBoard(result.occupied);
+        s.outside = !!result.sheetId && (offBoard(result.occupied) || (result.handsLikely ? s.outside : offBoard(result.unexplained)));
+        updateMotion(result, now);
       }
       const q = result.quality || {};
       const clear = !!result.H && result.fresh && q.markerCount >= LOCK_MARKS && (q.reprojError == null || q.reprojError <= LOCK_ERROR);
@@ -1135,10 +1242,10 @@
         s.lastGoodAt = now;
         s.shown = { H: result.H, pw: got.pw, ph: got.ph, frame: got.frame };
         s.nextFrame = s.frames.indexOf(got.frame) === 0 ? 1 : 0;
-        drawView(true);
+        if (!s.outside) drawView(true);
+        setView(s.outside ? "camera" : "board");
         if (!s.locked) {
           s.locked = true;
-          setView("board");
           setState("locked");
           clearTimeout(s.findTimer);
           say(t("cam.boardFound") + " " + boardLabel(boardId));
@@ -1149,6 +1256,14 @@
         setState("searching");
         announceFind();
       }
+      if (ours && s.locked && !s.outside && result.H && !result.handsLikely && !(result.fresh === false || now < s.movingUntil) && result.unexplained && result.unexplained.size) {
+        if (!s.unexplainedSince) s.unexplainedSince = now;
+        s.strayActive = now - s.unexplainedSince >= STRAY_HOLD_MS;
+      } else {
+        s.unexplainedSince = 0;
+        s.strayActive = false;
+      }
+      syncGuide();
       updateHeld(result, now);
       drawOverlay();
       deliver(result);
@@ -1258,6 +1373,9 @@
         e.style.left = s.centre.x.toFixed(1) + "px";
         e.style.top = s.centre.y.toFixed(1) + "px";
       }
+      guide.style.left = s.centre.x.toFixed(1) + "px";
+      guide.style.top = (y1 - Math.max(10, (y1 - y0) * 0.06)).toFixed(1) + "px";
+      guide.style.maxWidth = Math.max(140, Math.round((x1 - x0) * 0.62)) + "px";
       // one cell's edge on screen, for the size of the leak rings
       const ids = mesh.cellVerts.get(mesh.geometry.board.cells[Math.floor(mesh.geometry.board.cells.length / 2)].key);
       s.cellPx = Math.hypot(hv[2 * ids[1]] - hv[2 * ids[0]], hv[2 * ids[1] + 1] - hv[2 * ids[0] + 1]);
@@ -1624,13 +1742,56 @@
       // Cells the kit's pieces do not explain (a crooked piece, a pencil on
       // the board): a soft pulse on them, so the player sees what to put
       // straight. Still when motion is reduced.
-      if (s.locked && doubt) {
+      if (s.locked && !s.outside && doubt) {
         const phase = reduceMotion.matches ? 1 : 0.5 + 0.5 * Math.sin((performance.now() / 1100) * Math.PI * 2);
         if (!reduceMotion.matches) pulsing = true;
         ctx.save();
         ctx.globalAlpha = 0.3 + 0.5 * phase;
         cells(s.result.unexplained, STYLE.doubtFill, STYLE.doubtStroke, 1.6);
         ctx.restore();
+      }
+
+      // An oversized sheet with pieces beyond this board: draw this board's
+      // outline over the paper in the live camera picture through the sheet's H.
+      if (s.locked && s.outside && s.shown) {
+        const sh = s.shown;
+        const vw = sh.frame.canvas.width;
+        const vh = sh.frame.canvas.height;
+        if (vw > 0 && vh > 0) {
+          const kx = vw / sh.pw;
+          const ky = vh / sh.ph;
+          const fit = Math.max(s.cssW / vw, s.cssH / vh);
+          const ox = (s.cssW - vw * fit) / 2;
+          const oy = (s.cssH - vh * fit) / 2;
+          const pts = [];
+          let ok = true;
+          for (const v of mesh.loop) {
+            const q = apply3(sh.H, mesh.verts[v].x, mesh.verts[v].y);
+            if (!(q.w > 0)) {
+              ok = false;
+              break;
+            }
+            const cx = (q.x + 0.5) * kx * fit + ox;
+            const cy = (q.y + 0.5) * ky * fit + oy;
+            pts.push({ x: cx * sx, y: cy * sy });
+          }
+          if (ok && pts.length >= 3) {
+            ctx.save();
+            outlinePath(ctx, sx, sy);
+            ctx.clip();
+            ctx.beginPath();
+            pts.forEach((p, k) => {
+              if (k === 0) ctx.moveTo(p.x, p.y);
+              else ctx.lineTo(p.x, p.y);
+            });
+            ctx.closePath();
+            ctx.strokeStyle = STYLE.outline;
+            ctx.lineWidth = 2.2 * px;
+            ctx.lineJoin = "round";
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
       }
 
       // The window's edge, in the colour of the board's outline.

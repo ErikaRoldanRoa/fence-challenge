@@ -32,6 +32,10 @@
   const MIN_FRAME_MS = 60; // at most about 15 analysed frames per second
   const START_TIMEOUT_MS = 5000; // then the photo is offered while the camera keeps trying
   const STEADY_MS = 200; // a view counts as steady again after this long
+  const STRAY_HOLD_MS = 1050; // unexplained cells on a still view are named after ~1.5 s total
+  const STALE_HOLD_MS = 1200; // an unsettled view drops an old held verdict after this long
+  const MOVE_JUMP_PX = 6; // corner-mark shift (640-px frame) that counts as camera movement
+  const MOVE_HOLD_MS = 350; // how long "hold steady" lingers after camera movement stops
   const FIND_AGAIN_MS = 1500; // once a board was found, "show the corners" waits this long
   const FIND_ANNOUNCE_MS = 1000; // "show the corners" is read out only if it lasts
   const READ_FAILS_MAX = 10; // frames in a row that could not be read before saying so
@@ -188,6 +192,11 @@
     zoom: true, // photos open zoomed on their board
     zoomRect: null, // { x, y, w, h } in picture pixels, or null
     photoOffered: false, // the photo is offered on a phone (after a failure, say)
+    prevMarkers: null, // marker centres of the previous live frame
+    prevBoard: null,
+    movingUntil: 0, // camera view is moving until this time
+    unexplainedSince: 0, // when unexplained cells began holding on a still view
+    unstableSince: 0, // when a non-hand unsettled view began
   };
 
   try {
@@ -235,6 +244,8 @@
     if (mode === "paused") showStatus({ key: "paused" }, true);
     if (mode === "stopped") showStatus({ key: "stopped" }, true);
     if (mode === "tap") showStatus({ key: "tap" }, true);
+    if (onSheet && document.documentElement.dataset.guide === "center") delete document.documentElement.dataset.guide;
+    syncStrayAttr();
     paintContinue();
     fitStage();
     layout();
@@ -605,6 +616,11 @@
     st.status = null;
     st.announced = null;
     st.handsUntil = 0;
+    st.prevMarkers = null;
+    st.prevBoard = null;
+    st.movingUntil = 0;
+    st.unexplainedSince = 0;
+    st.unstableSince = 0;
     st.readFails = 0;
     delete el.body.dataset.fcCoreError;
     checkCameras();
@@ -885,6 +901,11 @@
     st.announced = null;
     st.steadyResult = null;
     st.shownArea = 0;
+    st.prevMarkers = null;
+    st.prevBoard = null;
+    st.movingUntil = 0;
+    st.unexplainedSince = 0;
+    st.unstableSince = 0;
     st.zoom = true;
     setZoomRect(null);
     readOk();
@@ -943,10 +964,103 @@
 
   /* ---------------------------------------------------- results and status */
 
+  // A sheet larger than the board it hands over to (tri10, tri13 -> tri8) is
+  // judged on that central board; smaller or equal sheets keep their own cells.
+  function judgeBoardOf(sheetId) {
+    if (!sheetId || !Boards) return sheetId;
+    const target = handsOver(sheetId);
+    if (!target || target === sheetId) return sheetId;
+    return boardDrawing(sheetId).cells.size > boardDrawing(target).cells.size ? target : sheetId;
+  }
+
+  function hasKeysOutside(keys, allowed) {
+    for (const k of keys || []) if (!allowed.has(k)) return true;
+    return false;
+  }
+
+  function judgeSheet(result, photo) {
+    if (!result || !result.H || !result.boardId) return result;
+    const judgeId = judgeBoardOf(result.boardId);
+    if (!judgeId || judgeId === result.boardId) return result;
+    const targetDraw = boardDrawing(judgeId);
+    const prevOut = !!(st.result && st.result.outside && st.result.boardId === result.boardId);
+    const outside =
+      hasKeysOutside(result.occupied, targetDraw.cells) ||
+      (!photo && result.handsLikely ? prevOut : hasKeysOutside(result.unexplained, targetDraw.cells));
+    let analysis = null;
+    if (!outside && result.analysis && result.occupied && window.FenceAnalysis && typeof window.FenceAnalysis.analyze === "function") {
+      const def = Boards.get(judgeId);
+      const lattice = def && Boards.LATTICES ? Boards.LATTICES[def.lattice] : null;
+      if (lattice) {
+        analysis = window.FenceAnalysis.analyze({
+          board: targetDraw.geometry.board,
+          lattice,
+          occupied: result.occupied,
+        });
+      }
+    }
+    return Object.assign({}, result, { judgeBoardId: judgeId, outside, analysis });
+  }
+
+  function updateMotion(result, now) {
+    if (!result || !result.H || !Array.isArray(result.markers)) {
+      st.prevMarkers = null;
+      st.prevBoard = null;
+      return;
+    }
+    const cur = new Map();
+    let maxJump = 0;
+    for (const m of result.markers) {
+      const cs = m && m.imageCorners;
+      if (!cs || cs.length !== 4) continue;
+      const cx = (cs[0].x + cs[1].x + cs[2].x + cs[3].x) / 4;
+      const cy = (cs[0].y + cs[1].y + cs[2].y + cs[3].y) / 4;
+      const key = m.id + ":" + m.corner;
+      cur.set(key, { x: cx, y: cy });
+      if (st.prevMarkers && st.prevBoard === result.boardId && st.prevMarkers.has(key)) {
+        const p = st.prevMarkers.get(key);
+        maxJump = Math.max(maxJump, Math.hypot(cx - p.x, cy - p.y));
+      }
+    }
+    st.prevMarkers = cur;
+    st.prevBoard = result.boardId;
+    if (result.fresh === false || maxJump >= MOVE_JUMP_PX) st.movingUntil = now + MOVE_HOLD_MS;
+  }
+
+  function syncStrayAttr() {
+    const active =
+      st.mode === "live" &&
+      !!st.status &&
+      st.status.key === "stray" &&
+      !!st.result &&
+      !st.result.outside &&
+      !st.result.handsLikely &&
+      !!(st.result.unexplained && st.result.unexplained.size);
+    document.documentElement.dataset.stray = active ? [...st.result.unexplained].sort().join(" ") : "";
+  }
+
   function accept(result, photo) {
+    result = judgeSheet(result, photo);
     st.result = result;
     const now = performance.now();
-    if (!photo && result.handsLikely) st.handsUntil = now + HANDS_HOLD_MS;
+    if (!photo) {
+      updateMotion(result, now);
+      if (result.handsLikely) st.handsUntil = now + HANDS_HOLD_MS;
+      const handsActive = result.handsLikely || (!!st.status && st.status.key === "hands" && now < st.handsUntil);
+      const moving = result.fresh === false || now < st.movingUntil;
+      const hasUnexplained = !!(result.H && !result.outside && result.unexplained && result.unexplained.size);
+      if (hasUnexplained && !handsActive && !moving) {
+        if (!st.unexplainedSince) st.unexplainedSince = now;
+      } else {
+        st.unexplainedSince = 0;
+      }
+      if (!result.H || result.stable || handsActive) st.unstableSince = 0;
+      else if (!st.unstableSince) st.unstableSince = now;
+      if (hasUnexplained && !handsActive && st.shownArea !== 0) {
+        st.shownArea = 0;
+        st.revealed = null;
+      }
+    }
     // The first frame that finds the board replaces "show the corners" at once,
     // so the line never contradicts the board's name shown above the picture.
     const found = !!result.H && !!result.boardId && !st.boardSeen;
@@ -955,10 +1069,12 @@
       st.taggedBoard = result.boardId;
       showBoardTag(result.boardId);
     }
-    showStatus(statusFor(result, photo), photo || found);
+    const nextStatus = statusFor(result, photo, now);
+    showStatus(nextStatus, photo || found || (!!nextStatus && nextStatus.key === "stray"));
+    syncStrayAttr();
     updateHeld(result, photo, now);
     updateReadout(result, photo);
-    updatePlacements(result, photo);
+    updatePlacements(result, photo, now);
     if (photo) setZoomRect(zoomRectFor(result));
     render();
   }
@@ -966,15 +1082,21 @@
   // The drawing always shows the last steady board. While hands are over it,
   // or the paper has changed and not settled yet, that drawing is only a
   // memory: it is dimmed, the number stops glowing and "Continue on screen"
-  // waits for the next steady view.
+  // waits for the next steady view. Once an unsettled view is stale or has a
+  // stray piece, the old steady state is dropped rather than held forever.
   function updateHeld(result, photo, now) {
     if (photo) {
       st.held = false;
       st.steadySince = 0;
     } else {
       const handsShown = !!st.status && st.status.key === "hands";
+      const strayShown = !!st.status && st.status.key === "stray";
+      const stale = st.unstableSince > 0 && now - st.unstableSince >= STALE_HOLD_MS;
       const busy = !result.H || result.fresh === false || result.handsLikely || !result.stable || handsShown;
-      if (busy) {
+      if (strayShown || stale) {
+        st.held = false;
+        st.steadySince = 0;
+      } else if (busy) {
         st.held = true;
         st.steadySince = 0;
       } else {
@@ -995,26 +1117,46 @@
   }
 
   function analysisOf(result) {
-    if (!result || !result.analysis) return null;
-    return st.mode === "photo" && photoDoubt(result) ? null : result.analysis;
+    if (!result || result.outside || !result.analysis) return null;
+    if (st.mode === "photo" && photoDoubt(result)) return null;
+    if (st.mode !== "photo") {
+      const handsActive = result.handsLikely || (!!st.status && st.status.key === "hands" && performance.now() < st.handsUntil);
+      if (!handsActive && result.unexplained && result.unexplained.size) return null;
+      if (!handsActive && st.unstableSince > 0 && performance.now() - st.unstableSince >= STALE_HOLD_MS) return null;
+    }
+    return result.analysis;
   }
 
   function isRealFence(a) {
     return !!a && a.area >= 1 && a.regionCount === 1 && !a.cornerLeak;
   }
 
-  function statusFor(result, photo) {
+  const HELD_VERDICTS = new Set(["empty", "open", "fence", "fenceCount", "leak", "pockets"]);
+
+  function statusFor(result, photo, nowOpt) {
+    const now = nowOpt != null ? nowOpt : performance.now();
     if (!result || !result.H) return { key: "find" };
     // Hands come and go while pieces are placed: once seen, "hands" is held
     // for a moment so the line stays calm instead of flickering.
-    const handsShown = st.status && st.status.key === "hands" && performance.now() < st.handsUntil;
+    const handsShown = st.status && st.status.key === "hands" && now < st.handsUntil;
     if (!photo && (result.handsLikely || handsShown)) return { key: "hands" };
+    if (result.outside) return { key: "center", area: 0 };
     if (photo && photoDoubt(result)) return { key: photoDoubt(result) };
-    if (!photo && !result.stable) {
-      // While the view settles again (a piece moved), the board shown is the
-      // last steady one: keep describing it rather than flashing "hold steady".
-      const held = st.status && !["find", "steady", "starting", "paused", "stopped", "reading", "photoError", "photoFile", "reader"].includes(st.status.key);
-      if (!held) return { key: "steady" };
+    if (!photo) {
+      const moving = result.fresh === false || now < st.movingUntil;
+      const hasUnexplained = !!(result.unexplained && result.unexplained.size);
+      const strayReady = hasUnexplained && !moving && st.unexplainedSince > 0 && now - st.unexplainedSince >= STRAY_HOLD_MS;
+      if (strayReady) return { key: "stray", area: 0 };
+      const stale = st.unstableSince > 0 && now - st.unstableSince >= STALE_HOLD_MS;
+      if (moving && !result.stable) {
+        if (!stale && !hasUnexplained && st.status && HELD_VERDICTS.has(st.status.key)) return st.status;
+        return { key: "steady" };
+      }
+      if (!result.stable || hasUnexplained) {
+        if (!stale && !hasUnexplained && st.status && HELD_VERDICTS.has(st.status.key)) return st.status;
+        if (hasUnexplained) return { key: "ready", area: 0 };
+        return result.raw && result.raw.size ? { key: "ready", area: 0 } : { key: "empty", area: 0 };
+      }
     }
     // A verdict carries the area it shows on the pill, so the number and the
     // line always change together.
@@ -1030,6 +1172,7 @@
 
   const STATUS_TEXT = {
     find: "cam.s.find",
+    center: "cam.s.center",
     steady: "cam.s.steady",
     hands: "cam.s.hands",
     empty: "cam.s.empty",
@@ -1047,7 +1190,9 @@
     photoFile: "cam.err.photoFile",
     reader: "cam.err.reader",
     notKit: "cam.s.notKit",
+    stray: "cam.s.stray",
     livePieces: "cam.why.pieces",
+    ready: "",
   };
 
   function sameStatus(a, b) {
@@ -1093,6 +1238,9 @@
     st.pending = null;
     st.status = next;
     el.body.dataset.fcStatus = next.key;
+    if (next.key === "center") document.documentElement.dataset.guide = "center";
+    else if (document.documentElement.dataset.guide === "center") delete document.documentElement.dataset.guide;
+    syncStrayAttr();
     // Only a verdict changes the number; "hands" or "hold steady" keep the last one.
     if (typeof next.area === "number" && next.area !== st.shownArea) {
       st.shownArea = next.area;
@@ -1109,7 +1257,7 @@
   // back unchanged after a hand has passed is not read out again.
   // "Show the corners" is read only if it lasts, so a board found within a
   // second is announced by its name alone.
-  const QUIET_STATUS = new Set(["hands", "steady"]);
+  const QUIET_STATUS = new Set(["hands", "steady", "ready"]);
   function announceStatus(next) {
     clearTimeout(st.findTimer);
     if (QUIET_STATUS.has(next.key)) return;
@@ -1193,7 +1341,8 @@
 
   function paintStatus() {
     const s = st.status;
-    el.status.textContent = s ? t(STATUS_TEXT[s.key] || s.key, s.vars) : "";
+    const key = s ? STATUS_TEXT[s.key] : "";
+    el.status.textContent = s && key ? t(key, s.vars) : "";
     let tone = "";
     if (s && (s.key === "fence" || s.key === "fenceCount")) tone = "fence";
     else if (s && s.key === "leak") tone = "leak";
@@ -1288,7 +1437,8 @@
   // "Continue on screen" follows steady views only: a hand passing over the
   // board, or a moment of shake, keeps the last steady pieces (and the
   // button as it was); it changes only when a steady view changes the pieces.
-  function updatePlacements(result, photo) {
+  function updatePlacements(result, photo, nowOpt) {
+    const now = nowOpt != null ? nowOpt : performance.now();
     const boardId = (result && result.boardId) || hint;
     const eligible = !!boardId && CONTINUE_BOARDS.has(handsOver(boardId));
     el.continueBtn.hidden = !eligible;
@@ -1296,12 +1446,20 @@
       st.steadyResult = null;
       setPlacements(null);
     }
+    const handsActive = !photo && result && (result.handsLikely || (!!st.status && st.status.key === "hands" && now < st.handsUntil));
+    const hasStray = !photo && result && !handsActive && !!(result.unexplained && result.unexplained.size);
+    const stale = !photo && !handsActive && st.unstableSince > 0 && now - st.unstableSince >= STALE_HOLD_MS;
+    if (hasStray || stale) {
+      st.steadyResult = result;
+      setPlacements(null);
+      return;
+    }
     if (!photo && st.held) {
       paintContinue();
       return;
     }
     st.steadyResult = result;
-    const whole = eligible && !!result && Array.isArray(result.pieces) && result.pieces.length > 0 && result.piecesComplete !== false &&
+    const whole = eligible && !!result && !result.outside && Array.isArray(result.pieces) && result.pieces.length > 0 && result.piecesComplete !== false &&
       !(photo && photoDoubt(result));
     setPlacements(whole ? result.pieces : null, whole ? result.boardId : null);
   }
@@ -1322,7 +1480,8 @@
     const r = st.steadyResult;
     if (!r) return st.result && st.result.boardId ? "wait" : "find";
     if (!r.boardId) return "find";
-    return r.occupied && r.occupied.size ? "pieces" : "empty";
+    if ((r.occupied && r.occupied.size) || (r.unexplained && r.unexplained.size)) return "pieces";
+    return "empty";
   }
 
   function paintContinue() {
@@ -1340,7 +1499,8 @@
   function homeUrl(boardId, paper) {
     const def = boardId && Boards ? Boards.get(boardId) : null;
     if (!def) return "../index.html";
-    const home = def.home || {};
+    const home = (Boards.place && Boards.place(boardId)) || def.home || {};
+    if (!home.page || home.page === "camera") return "../index.html";
     if (home.page === "hub") return "../index.html" + (paper ? "#paper=" + home.card : "");
     return "../" + home.page + "/index.html" + (paper ? "#paper" : "");
   }
@@ -1588,7 +1748,7 @@
     // The last steady board over a picture that may have changed: dimmed,
     // without glow, until the next steady view.
     const held = !photo && (st.held || r.fresh === false);
-    const drawing = boardDrawing(r.boardId);
+    const drawing = boardDrawing(r.judgeBoardId || r.boardId);
     const kx = v.kx * st.frameScale;
     const ky = v.ky * st.frameScale;
     const ox = v.ox;
@@ -1661,9 +1821,10 @@
     }
 
     // 3. Occupied cells: a thin bright outline, a little inside the cell.
-    if (r.occupied && r.occupied.size) {
+    if (!r.outside && r.occupied && r.occupied.size) {
       ctx.beginPath();
       for (const key of r.occupied) {
+        if (!photo && r.unexplained && r.unexplained.has(key)) continue;
         const cell = drawing.cells.get(key);
         if (!cell) continue;
         const cx = cell.centroid.x;
@@ -1680,7 +1841,7 @@
 
     // 4. The board outline.
     strokeEdges(ctx, drawing.boundary, proj, "rgba(7,6,10,0.4)", 4 * px);
-    strokeEdges(ctx, drawing.boundary, proj, "rgba(255,255,255,0.78)", 1.6 * px);
+    strokeEdges(ctx, drawing.boundary, proj, r.outside ? "rgba(72,208,255,0.92)" : "rgba(255,255,255,0.78)", (r.outside ? 2.2 : 1.6) * px);
 
     // 5. Brackets on the corner marks that are seen.
     if (Array.isArray(r.markers)) {
@@ -1716,6 +1877,27 @@
       }
     }
     ctx.restore();
+    // 7. Unexplained cells on a still view: the same soft white pulse as the
+    // in-board camera, so the visitor sees which piece to straighten.
+    if (!photo && !r.outside && st.status && st.status.key === "stray" && r.unexplained && r.unexplained.size) {
+      const phase = reduceMotion.matches ? 1 : 0.5 + 0.5 * Math.sin((performance.now() / 1100) * Math.PI * 2);
+      if (!reduceMotion.matches) pulsing = true;
+      ctx.save();
+      ctx.globalAlpha = 0.3 + 0.5 * phase;
+      ctx.lineJoin = "round";
+      for (const key of r.unexplained) {
+        const cell = drawing.cells.get(key);
+        if (!cell) continue;
+        ctx.beginPath();
+        polygon(ctx, cell.vertices.map(proj));
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.9)";
+        ctx.lineWidth = Math.max(0.7, 1.6 * px);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     if (pulsing || cheering) st.anim = requestAnimationFrame(render);
   }
 
@@ -1811,6 +1993,7 @@
   }
 
   function init() {
+    document.documentElement.dataset.stray = "";
     if (hint) {
       el.body.dataset.fcBoard = hint;
       if (hint === "sq20-classic") el.kitLink.hidden = true;

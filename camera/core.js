@@ -979,19 +979,173 @@
   // Finding the board in a frame
 
   // Corner marks of each board among the detections: Map boardId -> Map corner -> marker.
+  // When two or more copies of a printed sheet appear in one frame, group the
+  // corner detections that agree under one homography of the sheet's known mark
+  // positions; keep the group with the most marks, then the larger copy in the
+  // frame, and never mix copies.
+  const PRINTED_MARK_META = new Map();
+
+  function printedMarkMeta(boardId) {
+    if (PRINTED_MARK_META.has(boardId)) return PRINTED_MARK_META.get(boardId);
+    const FB = dep("FenceBoards");
+    const def = FB.get(boardId);
+    if (!def || def.geometry !== "printed") {
+      PRINTED_MARK_META.set(boardId, null);
+      return null;
+    }
+    const g = FB.geometry(boardId);
+    const nominal = {};
+    for (const c of MARK_CORNERS) if (g.markers[c]) nominal[c] = g.markers[c].corners;
+    const b = g.board.bounds;
+    const extentQuad = [
+      { x: b.minX, y: b.minY },
+      { x: b.maxX, y: b.minY },
+      { x: b.maxX, y: b.maxY },
+      { x: b.minX, y: b.maxY },
+    ];
+    const meta = { nominal, extentQuad };
+    PRINTED_MARK_META.set(boardId, meta);
+    return meta;
+  }
+
+  function groupCopyFit(used, extentQuad) {
+    const src = [];
+    const dst = [];
+    for (const u of used) {
+      for (let k = 0; k < 4; k += 1) {
+        src.push(u.world[k]);
+        dst.push(u.marker.corners[k]);
+      }
+    }
+    const H = homography(src, dst);
+    if (!H) return null;
+    let sum = 0;
+    for (const u of used) {
+      let err = 0;
+      for (let k = 0; k < 4; k += 1) {
+        const p = project(H, u.world[k]);
+        const e = Math.hypot(p.x - u.marker.corners[k].x, p.y - u.marker.corners[k].y);
+        if (!isFinite(e)) return null;
+        sum += e * e;
+        err = Math.max(err, e);
+      }
+      const side = Math.sqrt(quadArea(u.marker.corners));
+      const tol = Math.max(2.5, 0.25 * side);
+      if (err > tol) return null;
+    }
+    if (!orientationOk(H, used)) return null;
+    const boardPts = extentQuad.map((p) => project(H, p));
+    const area = boardPts.every((p) => isFinite(p.x) && isFinite(p.y)) ? quadArea(boardPts) : 0;
+    return { rms: Math.sqrt(sum / (used.length * 4)), area };
+  }
+
+  function cornersOfOneCopy(boardId, cornerLists, single) {
+    const meta = printedMarkMeta(boardId);
+    if (!meta) return single;
+    let maxPerCorner = 0;
+    for (const arr of cornerLists.values()) maxPerCorner = Math.max(maxPerCorner, arr.length);
+    if (cornerLists.size <= 1 && maxPerCorner <= 1) return single;
+    if (maxPerCorner === 1) {
+      const used = [];
+      for (const c of MARK_CORNERS) {
+        const m = single.get(c);
+        if (m && meta.nominal[c]) used.push({ corner: c, marker: m, world: meta.nominal[c] });
+      }
+      if (used.length < 2 || groupCopyFit(used, meta.extentQuad)) return single;
+    }
+    const corners = MARK_CORNERS.filter((c) => cornerLists.has(c) && meta.nominal[c]);
+    const capped = new Map();
+    for (const c of corners) {
+      const sorted = cornerLists.get(c).slice().sort((a, b) => quadArea(b.corners) - quadArea(a.corners));
+      capped.set(c, sorted.slice(0, 6));
+    }
+    const chooseSubsets = (arr, k, start, acc, out) => {
+      if (acc.length === k) {
+        out.push(acc.slice());
+        return;
+      }
+      for (let i = start; i <= arr.length - (k - acc.length); i += 1) {
+        acc.push(arr[i]);
+        chooseSubsets(arr, k, i + 1, acc, out);
+        acc.pop();
+      }
+    };
+    for (let k = corners.length; k >= 2; k -= 1) {
+      const subsets = [];
+      chooseSubsets(corners, k, 0, [], subsets);
+      let best = null;
+      const evalPick = (subset, idx, used) => {
+        if (idx === subset.length) {
+          const fit = groupCopyFit(used, meta.extentQuad);
+          if (!fit) return;
+          const maxArea = best ? Math.max(fit.area, best.area) : 0;
+          const better =
+            !best ||
+            (Math.abs(fit.area - best.area) > 0.02 * maxArea ? fit.area > best.area : fit.rms < best.rms);
+          if (better) best = { used: used.slice(), area: fit.area, rms: fit.rms };
+          return;
+        }
+        const c = subset[idx];
+        const world = meta.nominal[c];
+        for (const m of capped.get(c)) {
+          used.push({ corner: c, marker: m, world });
+          evalPick(subset, idx + 1, used);
+          used.pop();
+        }
+      };
+      for (const subset of subsets) evalPick(subset, 0, []);
+      if (best) {
+        const out = new Map();
+        for (const u of best.used) out.set(u.corner, u.marker);
+        return out;
+      }
+    }
+    // No two marks agree under one copy: keep only the single largest mark, never a mixed pair.
+    let bestCorner = null;
+    let bestMarker = null;
+    let bestArea = -1;
+    for (const [c, m] of single) {
+      const a = quadArea(m.corners);
+      if (a > bestArea) {
+        bestArea = a;
+        bestCorner = c;
+        bestMarker = m;
+      }
+    }
+    const out = new Map();
+    if (bestCorner && bestMarker) out.set(bestCorner, bestMarker);
+    return out;
+  }
+
   function cornersByBoard(markers) {
     const FB = dep("FenceBoards");
-    const byBoard = new Map();
+    const singleByBoard = new Map();
+    const listsByBoard = new Map();
     for (const m of markers) {
       const info = FB.lookupMarker(m.id);
       if (!info || info.kind !== "corner") continue;
-      let byCorner = byBoard.get(info.boardId);
+      let byCorner = singleByBoard.get(info.boardId);
       if (!byCorner) {
         byCorner = new Map();
-        byBoard.set(info.boardId, byCorner);
+        singleByBoard.set(info.boardId, byCorner);
       }
       const prev = byCorner.get(info.corner);
       if (!prev || quadArea(m.corners) > quadArea(prev.corners)) byCorner.set(info.corner, m);
+      let lists = listsByBoard.get(info.boardId);
+      if (!lists) {
+        lists = new Map();
+        listsByBoard.set(info.boardId, lists);
+      }
+      let arr = lists.get(info.corner);
+      if (!arr) {
+        arr = [];
+        lists.set(info.corner, arr);
+      }
+      arr.push(m);
+    }
+    const byBoard = new Map();
+    for (const [boardId, single] of singleByBoard) {
+      byBoard.set(boardId, cornersOfOneCopy(boardId, listsByBoard.get(boardId), single));
     }
     return byBoard;
   }
@@ -1052,9 +1206,12 @@
           worst = i;
         }
       });
-      if (strict && worst >= 0 && used.length > 2) {
-        used = used.filter((_, i) => i !== worst);
-        continue;
+      if (strict && worst >= 0) {
+        if (used.length > 2) {
+          used = used.filter((_, i) => i !== worst);
+          continue;
+        }
+        return null;
       }
       if (!orientationOk(H, used)) return null;
       return { H, used, reprojError: Math.sqrt(sum / (used.length * 4)) };
