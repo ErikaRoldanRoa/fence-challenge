@@ -9,7 +9,7 @@
   var fr = {
     "sq.docTitle": "Défi 2 · 12 pentominos · Fence Challenge",
     "sq.title": "Défi 2 · 12 pentominos",
-    "sq.brand.line": "Défi des barrières · LRMR25\nDr. Erika Roldán",
+    "sq.brand.line": "Défi des barrières · LRMR25\nDr. Erika Roldán Roa",
     "sq.brand.citeTitle": "Citer" + NB + ": Langlois-Rémillard · Müßig · Roldán, Maximale Zäune mit Polyformen, DMVM Mitteilungen 33(3), 187–199, 2025, doi:10.1515/dmvm-2025-0056",
     "sq.t.off": "Pas encore la meilleure barrière de toutes",
     "sq.t.on": "La meilleure barrière de toutes",
@@ -75,7 +75,7 @@
   var de = {
     "sq.docTitle": "Rätsel 2 · 12 Pentominos · Fence Challenge",
     "sq.title": "Rätsel 2 · 12 Pentominos",
-    "sq.brand.line": "Zaun-Challenge · LRMR25\nDr. Erika Roldán",
+    "sq.brand.line": "Zaun-Challenge · LRMR25\nDr. Erika Roldán Roa",
     "sq.brand.citeTitle": "Zitieren: Langlois-Rémillard · Müßig · Roldán, Maximale Zäune mit Polyformen, DMVM Mitteilungen 33(3), 187–199, 2025, doi:10.1515/dmvm-2025-0056",
     "sq.t.off": "Noch nicht der beste Zaun von allen",
     "sq.t.on": "Der beste Zaun von allen",
@@ -141,7 +141,7 @@
   var en = {
     "sq.docTitle": "Challenge 2 · 12 pentominoes · Fence Challenge",
     "sq.title": "Challenge 2 · 12 pentominoes",
-    "sq.brand.line": "Fence Challenge · LRMR25\nDr. Erika Roldán",
+    "sq.brand.line": "Fence Challenge · LRMR25\nDr. Erika Roldán Roa",
     "sq.brand.citeTitle": "Cite: Langlois-Rémillard · Müßig · Roldán, Maximale Zäune mit Polyformen, DMVM Mitteilungen 33(3), 187–199, 2025, doi:10.1515/dmvm-2025-0056",
     "sq.t.off": "Not yet the best fence of all",
     "sq.t.on": "The best fence of all",
@@ -207,7 +207,7 @@
   var es = {
     "sq.docTitle": "Reto 2 · 12 pentominós · Fence Challenge",
     "sq.title": "Reto 2 · 12 pentominós",
-    "sq.brand.line": "Fence Challenge · LRMR25\nDr. Erika Roldán",
+    "sq.brand.line": "Fence Challenge · LRMR25\nDr. Erika Roldán Roa",
     "sq.brand.citeTitle": "Cómo citar: Langlois-Rémillard · Müßig · Roldán, Maximale Zäune mit Polyformen, DMVM Mitteilungen 33(3), 187–199, 2025, doi:10.1515/dmvm-2025-0056",
     "sq.t.off": "Todavía no es la mejor valla de todas",
     "sq.t.on": "La mejor valla de todas",
