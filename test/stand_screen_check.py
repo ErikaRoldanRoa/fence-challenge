@@ -328,7 +328,7 @@ def find_leaked_maxima(body_text: str, maxima: dict):
     return leaked
 
 
-def stand_payload(show_max=False, now=OPEN_TIME, closes=CLOSES_TIME, boards=None, status="ok"):
+def stand_payload(show_max=False, now=OPEN_TIME, closes=CLOSES_TIME, boards=None, status="ok", audience="pupils"):
     if status == "closed":
         return {"status": "closed"}
     return {
@@ -339,7 +339,7 @@ def stand_payload(show_max=False, now=OPEN_TIME, closes=CLOSES_TIME, boards=None
         "closes": closes,
         "boards": boards if boards is not None else BOARDS_THREE,
         "feedback": FEEDBACK,
-        "audience": "pupils",
+        "audience": audience,
         "showMax": show_max,
         "now": now,
     }
@@ -793,6 +793,44 @@ def main():
                             and m_lg["closedText"] == EXPECTED_LANGS[lg]["closed"]
                             and not evaluate_layout(m_lg),
                             f"[{eng} lang={lg}] board names {got_names} and closed={m_lg['closedText']!r} with clean layout",
+                        )
+                        ctx.close()
+
+                    # 6b. Per-engine: the register follows getStand's audience (pupils in « tu », adults in « vous »),
+                    # and so does the questionnaire's address (&w=stand for adults); each audience is the other's control
+                    REG = {
+                        ("fr", "pupils"): ("Scanne pour jouer et inscrire tes clôtures", "Ton avis", "À toi de jouer", f"{base}/retours/?e={FEEDBACK}"),
+                        ("fr", "adults"): ("Scannez pour jouer et inscrire vos clôtures", "Votre avis", "À vous de jouer", f"{base}/retours/?e={FEEDBACK}&w=stand"),
+                        ("de", "pupils"): ("Scannen, mitspielen und Zäune eintragen", "Deine Meinung", "Jetzt mitspielen", f"{base}/retours/?e={FEEDBACK}"),
+                        ("de", "adults"): ("Scannen, mitspielen und Zäune eintragen", "Ihre Meinung", "Jetzt mitspielen", f"{base}/retours/?e={FEEDBACK}&w=stand"),
+                    }
+                    for (lg, aud), (want_door, want_fb_title, want_empty, want_fb_url) in REG.items():
+                        reg_state = {"stand": stand_payload(show_max=False, boards=BOARDS_SIX, audience=aud), "fences": FENCES}
+                        ctx = browser.new_context(viewport={"width": 1280, "height": 720}, service_workers=sw_mode)
+                        ctx.route("https://script.google.com/**", make_api_handler(reg_state))
+                        pg = ctx.new_page()
+                        pg.clock.set_fixed_time(OPEN_TIME)
+                        pg.goto(f"{base}/stand/ecran.html?w={WORKSHOP}&lang={lg}#k={KEY_SHORT}", wait_until="networkidle")
+                        pg.wait_for_function(
+                            "() => document.querySelectorAll('#boards .card').length === 6 && document.querySelector('#qrFb svg')",
+                            timeout=10000,
+                        )
+                        pg.evaluate("document.fonts && document.fonts.ready")
+                        pg.wait_for_timeout(120)
+                        m_reg = pg.evaluate(MEASURE_JS)
+                        got = pg.evaluate(
+                            "() => ({door: document.getElementById('doorSub').textContent, fb: document.getElementById('fbTitle').textContent,"
+                            " empty: [...document.querySelectorAll('#boards ol.top li.empty')].map(e => e.textContent.trim()),"
+                            " text: document.body.innerText})"
+                        )
+                        dec_reg = decode_qr_from_full_page(pg.screenshot(full_page=False), m_reg["qrFb"])
+                        other = "adults" if aud == "pupils" else "pupils"
+                        stray = [wd for wd in (("vous", "Votre", "Scannez") if (lg, aud) == ("fr", "pupils") else ("toi", "Ton avis", "Scanne ") if (lg, aud) == ("fr", "adults") else ())
+                                 if re.search(r"(?<!\w)" + re.escape(wd), got["text"])]
+                        check(
+                            got["door"] == want_door and got["fb"] == want_fb_title and got["empty"] and all(e == want_empty for e in got["empty"])
+                            and dec_reg == want_fb_url and dec_reg != REG[(lg, other)][3] and not stray and not evaluate_layout(m_reg),
+                            f"[{eng} lang={lg} {aud}] {got['door']!r} / {got['fb']!r} / {sorted(set(got['empty']))} / questionnaire QR {dec_reg!r} (stray={stray})",
                         )
                         ctx.close()
 

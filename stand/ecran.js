@@ -119,6 +119,12 @@
     }
   };
 
+  // Pupils are addressed with « tu », adults with « vous » (as on the door); English needs no change, Spanish is « tú » throughout.
+  var PUPILS = {
+    fr: { emptyOpen: 'À toi de jouer', doorSub: 'Scanne pour jouer et inscrire tes clôtures', fbTitle: 'Ton avis' },
+    de: { fbTitle: 'Deine Meinung' }
+  };
+
   var searchParams = new URLSearchParams(window.location.search);
   var rawLang = (searchParams.get('lang') || '').trim().toLowerCase();
   var lang = (rawLang === 'de' || rawLang === 'en' || rawLang === 'es') ? rawLang : 'fr';
@@ -281,12 +287,26 @@
     return fromRows.length ? fromRows.slice(0, 6) : DEFAULT_BOARDS.slice();
   }
 
+  function pupils() {
+    return !!(stand && stand.audience === 'pupils');
+  }
+
+  function txt(k) {
+    var p = pupils() ? PUPILS[lang] : null;
+    return p && p[k] ? p[k] : T[k];
+  }
+
+  function setText(id, value) {
+    var el = $(id);
+    if (el.textContent !== value) el.textContent = value;
+  }
+
   function renderStaticText() {
-    $('closed').textContent = T.closed;
-    $('doorTitle').textContent = T.doorTitle;
-    $('doorSub').textContent = T.doorSub;
-    $('fbTitle').textContent = T.fbTitle;
-    $('fbSub').textContent = T.fbSub;
+    setText('closed', T.closed);
+    setText('doorTitle', T.doorTitle);
+    setText('doorSub', txt('doorSub'));
+    setText('fbTitle', txt('fbTitle'));
+    setText('fbSub', T.fbSub);
   }
 
   function qrImg(box, text, avail, alt) {
@@ -343,7 +363,8 @@
     if (/^[?./]/.test(fb)) return new URL(fb, window.location.href).href;
     var cleanId = fb.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80);
     if (!cleanId) return '';
-    return new URL('../retours/?e=' + encodeURIComponent(cleanId), window.location.href).href;
+    // the questionnaire speaks to adults in « vous » with &w=stand, to pupils in « tu » by default
+    return new URL('../retours/?e=' + encodeURIComponent(cleanId) + (pupils() ? '' : '&w=stand'), window.location.href).href;
   }
 
   function syncSideAndQr(force) {
@@ -392,6 +413,7 @@
   }
 
   function render() {
+    renderStaticText();
     var closed = isClosed();
     var titleText = (stand && stand.title) ? stand.title : 'Fence Challenge';
     $('title').textContent = titleText;
@@ -480,7 +502,7 @@
       if (!topFive.length) {
         var empty = document.createElement('li');
         empty.className = 'empty';
-        empty.textContent = closed ? T.emptyClosed : T.emptyOpen;
+        empty.textContent = closed ? T.emptyClosed : txt('emptyOpen');
         ol.appendChild(empty);
       } else {
         for (var k = 0; k < topFive.length; k++) {
