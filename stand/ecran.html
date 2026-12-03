@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="darkreader-lock">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1117">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Fence Challenge</title>
+<link rel="icon" href="../favicon.svg?v=20261203a" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts/manrope.css?v=20261203a">
+<link rel="stylesheet" href="ecran.css?v=20261203a">
+</head>
+<body>
+<header class="top">
+  <div class="titles">
+    <p class="kicker"><span lang="en" translate="no">Fence Challenge</span> · <span class="credit">Dr. Erika Roldán Roa</span></p>
+    <h1 id="title">Fence Challenge</h1>
+  </div>
+  <div class="meta">
+    <p class="parts" id="parts"></p>
+    <p class="closed-badge" id="closed" hidden></p>
+  </div>
+</header>
+
+<main id="main" data-cols="3" data-rows="1">
+  <section class="boards" id="boards" aria-live="polite"></section>
+  <aside class="side" id="side">
+    <div class="qr-card door" id="doorBox" hidden>
+      <a class="qr-pad" id="qrDoor" href="./"></a>
+      <div class="qr-copy" id="doorCopy">
+        <b class="qr-title" id="doorTitle"></b>
+        <span class="qr-sub" id="doorSub"></span>
+      </div>
+    </div>
+    <div class="qr-card fb" id="fbBox" hidden>
+      <a class="qr-pad" id="qrFb" href="../retours/"></a>
+      <div class="qr-copy" id="fbCopy">
+        <b class="qr-title" id="fbTitle"></b>
+        <span class="qr-sub" id="fbSub"></span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script src="../vendor/qrcode-generator/qrcode.js?v=20261203a"></script>
+<script src="../square-lab/data/pentomino-moves.js?v=20261203a"></script>
+<script src="../hex-lab/data/orders.js?v=20261203a"></script>
+<script src="../triangle-lab/data/hexiamond-moves.js?v=20261203a"></script>
+<script src="ecran.js?v=20261203a"></script>
+</body>
+</html>
