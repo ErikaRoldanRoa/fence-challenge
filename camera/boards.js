@@ -361,6 +361,17 @@
     return !(def.layout && def.layout.v === 1);
   }
 
+  /* Where a sheet is read: its own home when that is the camera page (a sheet
+   * larger than its lab's board), otherwise the home of the board it is
+   * played on today (null when unknown). */
+  function place(boardId) {
+    const def = byId.get(boardId);
+    if (!def) return null;
+    if (def.home && def.home.page === "camera") return def.home;
+    const cur = byId.get(current(boardId));
+    return (cur && cur.home) || def.home || null;
+  }
+
   return {
     BOARDS,
     CORNERS,
@@ -375,5 +386,6 @@
     current,
     handsOverTo,
     isPrintable,
+    place,
   };
 });
