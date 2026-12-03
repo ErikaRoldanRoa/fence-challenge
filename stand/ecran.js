@@ -119,7 +119,7 @@
     }
   };
 
-  // Pupils are addressed with « tu », adults with « vous » (as on the door); English needs no change, Spanish is « tú » throughout.
+  // Pupils are addressed with tu, adults with vous (as on the door); English needs no change, Spanish uses tú throughout.
   var PUPILS = {
     fr: { emptyOpen: 'À toi de jouer', doorSub: 'Scanne pour jouer et inscrire tes clôtures', fbTitle: 'Ton avis' },
     de: { fbTitle: 'Deine Meinung' }
@@ -363,7 +363,7 @@
     if (/^[?./]/.test(fb)) return new URL(fb, window.location.href).href;
     var cleanId = fb.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80);
     if (!cleanId) return '';
-    // the questionnaire speaks to adults in « vous » with &w=stand, to pupils in « tu » by default
+    // the questionnaire speaks to adults with vous (&w=stand), to pupils with tu (its default)
     return new URL('../retours/?e=' + encodeURIComponent(cleanId) + (pupils() ? '' : '&w=stand'), window.location.href).href;
   }
 

@@ -796,7 +796,7 @@ def main():
                         )
                         ctx.close()
 
-                    # 6b. Per-engine: the register follows getStand's audience (pupils in « tu », adults in « vous »),
+                    # 6b. Per-engine: the register follows getStand's audience (pupils with tu, adults with vous),
                     # and so does the questionnaire's address (&w=stand for adults); each audience is the other's control
                     REG = {
                         ("fr", "pupils"): ("Scanne pour jouer et inscrire tes clôtures", "Ton avis", "À toi de jouer", f"{base}/retours/?e={FEEDBACK}"),
