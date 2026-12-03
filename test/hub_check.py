@@ -135,9 +135,9 @@ with sync_playwright() as p:
         check(order[:4] == ["manualBtn", "fr", "de", "en"], f"{eng}: Tab starts on the manual and the language switch {order[:4]}")
         # WebKit, like Safari, leaves links out of the Tab order by default.
         if eng == "chromium":
-            want = ["../", "rowP1", "rowP2"] + DOORS + CARDS + ["stripP2", "stripP3", "stripP1", "https://erikaroldan.net"]
+            want = ["../", "https://erikaroldan.net", "rowP1", "rowP2"] + DOORS + CARDS + ["stripP2", "stripP3", "stripP1", "https://erikaroldan.net"]
             check(order[4:4 + len(want)] == want,
-                  f"{eng}: Tab then walks the first hub, the paper doors, the warm-ups, the labs, the people and the signature, never the closed manual {order[4:4 + len(want)]}")
+                  f"{eng}: Tab then walks the first hub, the author's name, the paper doors, the warm-ups, the labs, the people and the signature, never the closed manual {order[4:4 + len(want)]}")
         pg.focus("a.card >> nth=0")
         if eng == "chromium":
             pg.keyboard.press("Shift+Tab"); pg.keyboard.press("Tab")
