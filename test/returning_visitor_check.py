@@ -2,7 +2,9 @@
 """Checks that a returning visitor whose browser and service worker cached the
 previous live site receives the updated 2D lab footers and camera/forward.js,
 and verifies with a negative control that restoring the old ?v= tags causes the
-old footer text and old tri13 forward to persist.
+old footer text and old tri13 forward to persist. Where camera/?board=tri13 leads
+in each tree is measured first in a fresh context with no service worker, so the
+check follows whatever the tree under test does (the camera page, a lab, play/).
 
 Usage:
   ENGINE=chromium|webkit|firefox python3 test/returning_visitor_check.py
@@ -19,6 +21,7 @@ import tempfile
 import threading
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -26,6 +29,8 @@ REPO = Path(__file__).resolve().parent.parent
 ENGINES = [os.environ["ENGINE"]] if os.environ.get("ENGINE") else ["chromium", "webkit", "firefox"]
 LABS = ("square-lab/", "hex-lab/", "triangle-lab/")
 URL_TAG = re.compile(r'((?:src|href)="[^"#]+?\?v=)([^"&]+)(")')
+# The site as it was live before these changes; FC_BEFORE_REF names another base.
+BEFORE_REF = os.environ.get("FC_BEFORE_REF", "2db9e40")
 
 
 def archive_ref(ref, dest):
@@ -36,11 +41,11 @@ def archive_ref(ref, dest):
 
 
 def build_trees(tmp):
-    # 1. Returning-visitor baseline: origin/main, with camera/forward.js from
+    # 1. Returning-visitor baseline: BEFORE_REF, with camera/forward.js from
     # 721aa76 (the commit right before 415d6a0 changed forward.js without a new
     # ?v= tag, so a visitor who cached forward.js?v=20261111es had that file).
     before = tmp / "before" / "fence-challenge"
-    archive_ref("origin/main", before)
+    archive_ref(BEFORE_REF, before)
     old_forward = subprocess.check_output(["git", "show", "721aa76:camera/forward.js"], cwd=REPO)
     (before / "camera" / "forward.js").write_bytes(old_forward)
 
@@ -112,7 +117,7 @@ def open_camera_tri13(ctx, base):
         cam_pg.goto(f"{base}/fence-challenge/camera/?board=tri13", wait_until="commit", timeout=15000)
         cam_pg.wait_for_function(
             "() => document.readyState === 'complete' && "
-            "(location.pathname.includes('/triangle-lab/') || "
+            "(location.pathname.includes('/triangle-lab/') || location.pathname.includes('/play/') || "
             "(location.pathname.includes('/camera/') && !!window.FenceForward))",
             timeout=15000,
         )
@@ -120,6 +125,20 @@ def open_camera_tri13(ctx, base):
         return cam_pg.url
     finally:
         cam_pg.close()
+
+
+def dest(url):
+    return urlparse(url).path
+
+
+def fresh_destination(browser, base, active, root):
+    # Where camera/?board=tri13 leads in this tree for a first-time visitor
+    active[0] = root
+    ctx = browser.new_context(service_workers="block")
+    try:
+        return dest(open_camera_tri13(ctx, base))
+    finally:
+        ctx.close()
 
 
 def warm_returning_visitor(ctx, base):
@@ -149,7 +168,7 @@ def warm_returning_visitor(ctx, base):
     return baseline_authors, baseline_cam_url, cached_urls
 
 
-def revisit_site(ctx, base, max_reloads=3):
+def revisit_site(ctx, base, want_dest, max_reloads=3):
     authors = {}
     pg = ctx.new_page()
     # Trigger normal navigation first (as a returning visitor opening a link or QR),
@@ -171,7 +190,7 @@ def revisit_site(ctx, base, max_reloads=3):
     cam_url = ""
     for _ in range(max_reloads):
         cam_url = open_camera_tri13(ctx, base)
-        if "/camera/" in cam_url:
+        if dest(cam_url) == want_dest:
             break
     return authors, cam_url
 
@@ -196,6 +215,18 @@ def main():
     try:
         with sync_playwright() as p:
             for eng in ENGINES:
+                probe = getattr(p, eng).launch()
+                try:
+                    dest_before = fresh_destination(probe, base, active, before_root)
+                    dest_current = fresh_destination(probe, base, active, current_root)
+                finally:
+                    probe.close()
+                check(
+                    dest_before != dest_current,
+                    f"[{eng}] camera/?board=tri13 leads elsewhere in the two trees, so it tells them apart "
+                    f"(before {dest_before}, current {dest_current})",
+                )
+
                 # --- Positive path: returning visitor updates cleanly to current worktree ---
                 active[0] = before_root
                 browser = getattr(p, eng).launch()
@@ -207,8 +238,8 @@ def main():
                         f"[{eng}] baseline cached labs show previous footer ({base_authors})",
                     )
                     check(
-                        "/triangle-lab/" in base_cam,
-                        f"[{eng}] baseline cached camera/?board=tri13 forwards to triangle-lab ({base_cam})",
+                        dest(base_cam) == dest_before,
+                        f"[{eng}] baseline cached camera/?board=tri13 leads to {dest_before} ({base_cam})",
                     )
                     check(
                         any("forward.js?v=" in u for u in cached)
@@ -217,15 +248,15 @@ def main():
                     )
 
                     active[0] = current_root
-                    new_authors, new_cam = revisit_site(ctx, base, max_reloads=3)
+                    new_authors, new_cam = revisit_site(ctx, base, dest_current, max_reloads=3)
                     for lab in LABS:
                         check(
                             new_authors[lab] == "Dr. Erika Roldán Roa",
                             f"[{eng}] updated {lab} footer reads 'Dr. Erika Roldán Roa' (got {new_authors[lab]!r})",
                         )
                     check(
-                        "/fence-challenge/camera/" in new_cam and "board=tri13" in new_cam,
-                        f"[{eng}] updated camera/?board=tri13 stays on /camera/ (got {new_cam!r})",
+                        dest(new_cam) == dest_current,
+                        f"[{eng}] updated camera/?board=tri13 leads to {dest_current} (got {new_cam!r})",
                     )
                     ctx.close()
                 finally:
@@ -239,9 +270,9 @@ def main():
                     warm_returning_visitor(ctx_neg, base)
 
                     active[0] = untagged_root
-                    neg_authors, neg_cam = revisit_site(ctx_neg, base, max_reloads=3)
+                    neg_authors, neg_cam = revisit_site(ctx_neg, base, dest_current, max_reloads=3)
                     old_footers_persist = all(v == "Dr. Erika Roldán" for v in neg_authors.values())
-                    old_forward_persists = "/triangle-lab/" in neg_cam
+                    old_forward_persists = dest(neg_cam) == dest_before
                     check(
                         old_footers_persist and old_forward_persists,
                         f"[{eng} negative control] with old ?v= tags restored, old footer text ({neg_authors}) and old forward ({neg_cam}) persist",

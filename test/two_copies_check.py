@@ -11,13 +11,14 @@ Verifies that camera/core.js groups corner detections by homography agreement:
      with all marks from that copy and low reprojection error.
   3. Two partial copies (smaller [tl, tr] + larger [tl, bl]) -> chooses the
      larger 2-mark copy without mixing, whereas the pre-grouping control
-     (origin/main:camera/core.js) mixes the two copies with large error.
+     (camera/core.js at BEFORE_REF) mixes the two copies with large error.
 All temporary image buffers stay inside a scratch directory outside the repo.
 """
 from __future__ import annotations
 
 import json
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,8 @@ import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
+# The site as it was live before these changes; FC_BEFORE_REF names another base.
+BEFORE_REF = os.environ.get("FC_BEFORE_REF", "2db9e40")
 ARUCO_DICT = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_1000)
 
 
@@ -144,7 +147,7 @@ def eval_core(rgba_path: Path, w: int, h: int, use_old_control: bool = False) ->
         const CV = require(path.join(root, "vendor/js-aruco2/cv.js")).CV;
         const FenceBoards = require(path.join(root, "camera/boards.js"));
         const FenceAnalysis = require(path.join(root, "fence-analysis.js"));
-        const oldSrc = execFileSync("git", ["show", "origin/main:camera/core.js"], {{ cwd: root, encoding: "utf8" }});
+        const oldSrc = execFileSync("git", ["show", "{BEFORE_REF}:camera/core.js"], {{ cwd: root, encoding: "utf8" }});
         const sandbox = {{
           AR, CV, FenceBoards, FenceAnalysis,
           LatticeSquare: require(path.join(root, "lattice-square.js")),
@@ -280,7 +283,7 @@ def main() -> int:
         )
         check(
             owner1_old != "A" or old1["markerCount"] < 4 or (old1["rawMixRms"] or 0) > 50.0,
-            f"control (origin/main core on Case 1): largest-per-corner mix rms={old1['rawMixRms']:.2f}px, snapshot marks={old1['markerCount']} owner={owner1_old} err={old1['reprojError']}",
+            f"control ({BEFORE_REF} core on Case 1): largest-per-corner mix rms={old1['rawMixRms']:.2f}px, snapshot marks={old1['markerCount']} owner={owner1_old} err={old1['reprojError']}",
         )
 
         # Case 2: Two complete 4-mark copies at different sizes -> picks the larger copy B
@@ -325,7 +328,7 @@ def main() -> int:
         )
         check(
             owner3_old.startswith("mixed") and (old3["reprojError"] is not None and old3["reprojError"] > 20.0),
-            f"control (origin/main core on Case 3): mixes copies (marks={old3['markerCount']}, owner={owner3_old}, err={old3['reprojError']:.2f}px)",
+            f"control ({BEFORE_REF} core on Case 3): mixes copies (marks={old3['markerCount']}, owner={owner3_old}, err={old3['reprojError']:.2f}px)",
         )
 
     print("two_copies_check: FAIL" if fails else "two_copies_check: all assertions passed")

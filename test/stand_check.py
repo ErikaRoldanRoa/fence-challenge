@@ -7,7 +7,7 @@ Usage:
   python3 test/stand_check.py [base-url] [outdir]
   ENGINE=chromium|webkit|firefox   (default: all three)
 
-Includes negative control against a clean archive of origin/main, verifying that
+Includes negative control against a clean archive of the site before these changes (BEFORE_REF), verifying that
 both the ticket-expiry check and the queue-attribution check fail there.
 """
 import functools
@@ -27,6 +27,8 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+# The site as it was live before these changes; FC_BEFORE_REF names another base.
+BEFORE_REF = os.environ.get("FC_BEFORE_REF", "2db9e40")
 OUT = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else "/tmp/stand-check")
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -592,18 +594,18 @@ def run_engine(pw, engine_name, base_url):
 
 
 def run_negative_control(pw):
-    print("\n=== stand_check: negative control against origin/main ===")
+    print(f"\n=== stand_check: negative control against {BEFORE_REF} ===")
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="fc-origin-main-"))
     srv = None
     browser = None
     try:
-        p1 = subprocess.Popen(["git", "-C", str(REPO), "archive", "origin/main"], stdout=subprocess.PIPE)
+        p1 = subprocess.Popen(["git", "-C", str(REPO), "archive", BEFORE_REF], stdout=subprocess.PIPE)
         p2 = subprocess.Popen(["tar", "-x", "-C", str(tmp)], stdin=p1.stdout)
         p1.stdout.close()
         rc2 = p2.wait()
         rc1 = p1.wait()
         if rc1 != 0 or rc2 != 0:
-            check(False, f"git archive origin/main failed: rc=({rc1}, {rc2})")
+            check(False, f"git archive {BEFORE_REF} failed: rc=({rc1}, {rc2})")
             return
         srv, old_base = serve_dir(tmp)
         ctrl_engine = ENGINES[0]
@@ -611,11 +613,11 @@ def run_negative_control(pw):
         exp_ok, attr_ok, detail = probe_expiry_and_attribution(browser, ctrl_engine, old_base)
         check(
             not exp_ok,
-            f"[control origin/main] ticket-expiry check fails as expected on origin/main: kept_after_closes={detail['kept_after_closes']}, badge_count={detail['badge_count']}",
+            f"[control {BEFORE_REF}] ticket-expiry check fails as expected on {BEFORE_REF}: kept_after_closes={detail['kept_after_closes']}, badge_count={detail['badge_count']}",
         )
         check(
             not attr_ok,
-            f"[control origin/main] queue-attribution check fails as expected on origin/main: queue_keys={detail['queue_entry_keys']}, sent_as={detail['sent_as']}",
+            f"[control {BEFORE_REF}] queue-attribution check fails as expected on {BEFORE_REF}: queue_keys={detail['queue_entry_keys']}, sent_as={detail['sent_as']}",
         )
     finally:
         if browser:
