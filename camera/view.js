@@ -221,6 +221,7 @@
     if (mode === "paused") showStatus({ key: "paused" }, true);
     if (mode === "stopped") showStatus({ key: "stopped" }, true);
     if (mode === "tap") showStatus({ key: "tap" }, true);
+    if (onSheet && document.documentElement.dataset.guide === "center") delete document.documentElement.dataset.guide;
     paintContinue();
     fitStage();
     layout();
@@ -812,7 +813,46 @@
 
   /* ---------------------------------------------------- results and status */
 
+  // A sheet larger than the board it hands over to (tri10, tri13 -> tri8) is
+  // judged on that central board; smaller or equal sheets keep their own cells.
+  function judgeBoardOf(sheetId) {
+    if (!sheetId || !Boards) return sheetId;
+    const target = handsOver(sheetId);
+    if (!target || target === sheetId) return sheetId;
+    return boardDrawing(sheetId).cells.size > boardDrawing(target).cells.size ? target : sheetId;
+  }
+
+  function hasKeysOutside(keys, allowed) {
+    for (const k of keys || []) if (!allowed.has(k)) return true;
+    return false;
+  }
+
+  function judgeSheet(result, photo) {
+    if (!result || !result.H || !result.boardId) return result;
+    const judgeId = judgeBoardOf(result.boardId);
+    if (!judgeId || judgeId === result.boardId) return result;
+    const targetDraw = boardDrawing(judgeId);
+    const prevOut = !!(st.result && st.result.outside && st.result.boardId === result.boardId);
+    const outside =
+      hasKeysOutside(result.occupied, targetDraw.cells) ||
+      (!photo && result.handsLikely ? prevOut : hasKeysOutside(result.unexplained, targetDraw.cells));
+    let analysis = null;
+    if (!outside && result.analysis && result.occupied && window.FenceAnalysis && typeof window.FenceAnalysis.analyze === "function") {
+      const def = Boards.get(judgeId);
+      const lattice = def && Boards.LATTICES ? Boards.LATTICES[def.lattice] : null;
+      if (lattice) {
+        analysis = window.FenceAnalysis.analyze({
+          board: targetDraw.geometry.board,
+          lattice,
+          occupied: result.occupied,
+        });
+      }
+    }
+    return Object.assign({}, result, { judgeBoardId: judgeId, outside, analysis });
+  }
+
   function accept(result, photo) {
+    result = judgeSheet(result, photo);
     st.result = result;
     const now = performance.now();
     if (!photo && result.handsLikely) st.handsUntil = now + HANDS_HOLD_MS;
@@ -864,7 +904,7 @@
   }
 
   function analysisOf(result) {
-    if (!result || !result.analysis) return null;
+    if (!result || result.outside || !result.analysis) return null;
     return st.mode === "photo" && photoDoubt(result) ? null : result.analysis;
   }
 
@@ -878,6 +918,7 @@
     // for a moment so the line stays calm instead of flickering.
     const handsShown = st.status && st.status.key === "hands" && performance.now() < st.handsUntil;
     if (!photo && (result.handsLikely || handsShown)) return { key: "hands" };
+    if (result.outside) return { key: "center", area: 0 };
     if (photo && photoDoubt(result)) return { key: photoDoubt(result) };
     if (!photo && !result.stable) {
       // While the view settles again (a piece moved), the board shown is the
@@ -899,6 +940,7 @@
 
   const STATUS_TEXT = {
     find: "cam.s.find",
+    center: "cam.s.center",
     steady: "cam.s.steady",
     hands: "cam.s.hands",
     empty: "cam.s.empty",
@@ -962,6 +1004,8 @@
     st.pending = null;
     st.status = next;
     el.body.dataset.fcStatus = next.key;
+    if (next.key === "center") document.documentElement.dataset.guide = "center";
+    else if (document.documentElement.dataset.guide === "center") delete document.documentElement.dataset.guide;
     // Only a verdict changes the number; "hands" or "hold steady" keep the last one.
     if (typeof next.area === "number" && next.area !== st.shownArea) {
       st.shownArea = next.area;
@@ -1170,7 +1214,7 @@
       return;
     }
     st.steadyResult = result;
-    const whole = eligible && !!result && Array.isArray(result.pieces) && result.pieces.length > 0 && result.piecesComplete !== false &&
+    const whole = eligible && !!result && !result.outside && Array.isArray(result.pieces) && result.pieces.length > 0 && result.piecesComplete !== false &&
       !(photo && photoDoubt(result));
     setPlacements(whole ? result.pieces : null, whole ? result.boardId : null);
   }
@@ -1209,7 +1253,8 @@
   function homeUrl(boardId, paper) {
     const def = boardId && Boards ? Boards.get(boardId) : null;
     if (!def) return "../index.html";
-    const home = def.home || {};
+    const home = (Boards.place && Boards.place(boardId)) || def.home || {};
+    if (!home.page || home.page === "camera") return "../index.html";
     if (home.page === "hub") return "../index.html" + (paper ? "#paper=" + home.card : "");
     return "../" + home.page + "/index.html" + (paper ? "#paper" : "");
   }
@@ -1457,7 +1502,7 @@
     // The last steady board over a picture that may have changed: dimmed,
     // without glow, until the next steady view.
     const held = !photo && (st.held || r.fresh === false);
-    const drawing = boardDrawing(r.boardId);
+    const drawing = boardDrawing(r.judgeBoardId || r.boardId);
     const kx = v.kx * st.frameScale;
     const ky = v.ky * st.frameScale;
     const ox = v.ox;
@@ -1530,7 +1575,7 @@
     }
 
     // 3. Occupied cells: a thin bright outline, a little inside the cell.
-    if (r.occupied && r.occupied.size) {
+    if (!r.outside && r.occupied && r.occupied.size) {
       ctx.beginPath();
       for (const key of r.occupied) {
         const cell = drawing.cells.get(key);
@@ -1549,7 +1594,7 @@
 
     // 4. The board outline.
     strokeEdges(ctx, drawing.boundary, proj, "rgba(7,6,10,0.4)", 4 * px);
-    strokeEdges(ctx, drawing.boundary, proj, "rgba(255,255,255,0.78)", 1.6 * px);
+    strokeEdges(ctx, drawing.boundary, proj, r.outside ? "rgba(72,208,255,0.92)" : "rgba(255,255,255,0.78)", (r.outside ? 2.2 : 1.6) * px);
 
     // 5. Brackets on the corner marks that are seen.
     if (Array.isArray(r.markers)) {
