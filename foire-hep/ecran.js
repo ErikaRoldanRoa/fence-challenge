@@ -132,6 +132,8 @@
 
   drawQr();
   window.addEventListener('resize', drawQr);
+  // a link opened over this page (a new #k=...) takes effect at once
+  window.addEventListener('hashchange', function () { window.location.reload(); });
   syncEnded();
   refresh();
   setInterval(refresh, 5000);

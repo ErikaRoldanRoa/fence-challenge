@@ -107,6 +107,8 @@
     setStatus('Scannez le QR du stand.', 'closed');
   }
   setInterval(syncEnded, 5000);
+  // the QR scanned again over an open page: read its key at once
+  window.addEventListener('hashchange', function () { window.location.reload(); });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) syncEnded();
   });
