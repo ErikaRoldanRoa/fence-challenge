@@ -46,6 +46,12 @@ ul.rec li.max { outline: 2px solid var(--gold); box-shadow: 0 0 22px -8px var(--
 .box p { margin: 0; font-size: clamp(13px, 1.35vw, 23px); line-height: 1.3; }
 .box p b { display: block; color: var(--gold); font-size: 1.15em; }
 .join { margin-top: auto; }
+.pics { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.pics h3 { margin: 0; font-size: clamp(12px, 1.2vw, 20px); font-weight: 800; color: var(--muted); }
+.pics .row { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1vw, 16px); }
+.pics figure { margin: 0; min-height: 0; display: flex; flex-direction: column; gap: 3px; }
+.pics img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; }
+.pics figcaption { text-align: center; font-size: clamp(11px, 1.05vw, 17px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .num { font-weight: 800; color: var(--gold); font-size: clamp(38px, 5.4vw, 96px); line-height: 0.9; text-shadow: 0 0 22px rgba(255, 210, 74, 0.45); }
 .nlbl { font-weight: 800; font-size: clamp(16px, 1.9vw, 32px); }
@@ -63,6 +69,7 @@ footer .credit { font-weight: 800; color: var(--text); }
 @media (max-width: 700px) {
   main { grid-template-columns: minmax(0, 1fr); grid-auto-rows: min-content; align-content: start; overflow: hidden; }
   .join, .ask { margin-top: 0; }
+  .pics { display: none; }
 }
 </style>
 </head>
@@ -76,6 +83,14 @@ footer .credit { font-weight: 800; color: var(--text); }
     <h2 id="recH">Records du jour</h2>
     <ul class="rec" id="rec"></ul>
     <p class="parts" id="parts"></p>
+    <section class="pics" id="pics">
+      <h3 id="picsH">Les clôtures de ce matin : qui fera mieux ?</h3>
+      <div class="row">
+        <figure><img src="photos/grand-damier-110.jpg" alt="Une clôture de pentaminos sur le grand damier"><figcaption>Grand damier · 110 cases</figcaption></figure>
+        <figure><img src="photos/damier-9x9-8.jpg" alt="Une clôture de tétraminos sur le damier 9 × 9"><figcaption>Damier 9 × 9 · 8 cases</figcaption></figure>
+        <figure><img src="photos/triangles-4.jpg" alt="Une clôture d'hexiamants sur le plateau de triangles"><figcaption>Triangles · 4 cases</figcaption></figure>
+      </div>
+    </section>
     <aside class="box join" id="join" hidden>
       <div id="qrJ"></div>
       <p><b>Inscrivez votre prénom ou pseudo</b>sur votre téléphone, puis jouez : chaque clôture que sa caméra lit sur le grand hexagone ou le grand damier compte toute seule.</p>
@@ -97,6 +112,6 @@ footer .credit { font-weight: 800; color: var(--text); }
 <footer><span id="upd"></span><span class="credit">Fence Challenge · Dr. Erika Roldán Roa</span></footer>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="config.js?v=20261203a"></script>
-<script src="stats.js?v=20261203b"></script>
+<script src="stats.js?v=20261203c"></script>
 </body>
 </html>

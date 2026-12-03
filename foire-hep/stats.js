@@ -19,6 +19,9 @@
     { id: 'tri', label: 'Champ de triangles' }
   ];
 
+  // a larger area cannot be (the maximum, else the board's cell count): a mistyped hand score is not shown as a record
+  var CAP = { hex6: 35, sq20: 128, sq: 81, tri10: 600 };
+
   function ended() { return Date.now() >= F.ends; }
   function norm(s) { return String(s || '').trim().toLowerCase(); }
   function txt(el, s) { el.appendChild(document.createTextNode(s)); }
@@ -68,6 +71,7 @@
     rows.forEach(function (x) {
       names[norm(x.name)] = 1;
       var a = Number(x.area);
+      if (CAP[x.board] && a > CAP[x.board]) return;
       if (!best[x.board] || a > best[x.board].a) best[x.board] = { a: a, who: [] };
     });
     rows.forEach(function (x) {
@@ -93,6 +97,7 @@
     var count = Object.keys(names).length, p = $('parts');
     p.textContent = '';
     if (count) { bold(p, String(count)); txt(p, count === 1 ? ' participant·e aujourd\'hui' : ' participant·es aujourd\'hui'); }
+    fitPics();
   }
   async function loadFences() {
     try {
@@ -133,6 +138,14 @@
     if (F.feedback) qrImg($('qr'), new URL(F.feedback, location.href).href, small, 'Code QR du questionnaire');
   }
 
+  // The morning's photos (board-only crops) take the room the records leave; too little room, they step aside.
+  function fitPics() {
+    var p = $('pics'), img = p && p.querySelector('img');
+    if (!p) return;
+    p.style.visibility = '';
+    p.style.visibility = img && img.getBoundingClientRect().height >= 80 ? '' : 'hidden';
+  }
+
   function closing() {
     var over = ended();
     $('join').hidden = over || !key;
@@ -140,6 +153,7 @@
       $('kicker').textContent = 'Foire aux maths · HEP Vaud · 3 décembre 2026 · terminée';
       $('title').textContent = 'Merci ! Le bilan de la journée';
       $('recH').textContent = 'Records de la journée';
+      $('picsH').textContent = 'Les clôtures de ce matin';
     }
   }
 
@@ -148,7 +162,8 @@
   renderFences();
   loadStats();
   loadFences();
-  window.addEventListener('resize', drawQr);
+  window.addEventListener('resize', function () { drawQr(); fitPics(); });
+  Array.prototype.forEach.call(document.querySelectorAll('#pics img'), function (im) { im.addEventListener('load', fitPics); });
   window.addEventListener('hashchange', function () { window.location.reload(); });
   setInterval(loadStats, 60000);
   setInterval(loadFences, 15000);
