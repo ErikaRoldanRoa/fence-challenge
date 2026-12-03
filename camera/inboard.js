@@ -102,6 +102,7 @@
       "cam.in.none": "Aucune caméra trouvée sur cet appareil.",
       "cam.in.unsupported": "Ce navigateur ne peut pas ouvrir la caméra ici.",
       "cam.in.reader": "L’image ne peut pas être lue pour l’instant. Recharge la page pour réessayer.",
+      "cam.s.center": "Place tes pièces dans l’hexagone central.",
     },
     de: {
       "cam.videoLabel": "Kamerabild, dein Zaun ist darüber gezeichnet",
@@ -120,6 +121,7 @@
       "cam.in.none": "Auf diesem Gerät wurde keine Kamera gefunden.",
       "cam.in.unsupported": "Dieser Browser kann die Kamera hier nicht öffnen.",
       "cam.in.reader": "Das Bild lässt sich gerade nicht lesen. Lade die Seite neu, um es noch einmal zu versuchen.",
+      "cam.s.center": "Lege deine Teile in das mittlere Sechseck.",
     },
     en: {
       "cam.videoLabel": "Camera picture with your fence drawn over it",
@@ -138,6 +140,7 @@
       "cam.in.none": "No camera was found on this device.",
       "cam.in.unsupported": "This browser cannot open the camera here.",
       "cam.in.reader": "The picture cannot be read right now. Reload the page to try again.",
+      "cam.s.center": "Put your pieces inside the central hexagon.",
     },
     es: {
       "cam.videoLabel": "Imagen de la cámara con tu valla dibujada encima",
@@ -156,6 +159,7 @@
       "cam.in.none": "No se ha encontrado ninguna cámara en este dispositivo.",
       "cam.in.unsupported": "Este navegador no puede abrir la cámara aquí.",
       "cam.in.reader": "Ahora mismo no se puede leer la imagen. Recarga la página para volver a intentarlo.",
+      "cam.s.center": "Coloca tus piezas dentro del hexágono central.",
     },
   };
 
@@ -499,6 +503,9 @@
       anim: 0,
       findTimer: 0,
       announced: "",
+      guideShown: false,
+      guideKey: "",
+      pageAnnounced: "",
       hostPosition: null,
       listeners: [],
       observer: null,
@@ -563,6 +570,22 @@
     veil.setAttribute("aria-hidden", "true");
     const shield = make("div", "fc-inboard-shield");
     shield.setAttribute("aria-hidden", "true");
+    const guide = make("p", "fc-inboard-guide");
+    guide.hidden = true;
+    guide.style.position = "absolute";
+    guide.style.margin = "0";
+    guide.style.padding = "6px 12px";
+    guide.style.borderRadius = "999px";
+    guide.style.background = "rgba(7, 6, 10, 0.84)";
+    guide.style.border = "1px solid rgba(72, 208, 255, 0.65)";
+    guide.style.color = "#eef8ff";
+    guide.style.fontSize = "13px";
+    guide.style.lineHeight = "1.3";
+    guide.style.textAlign = "center";
+    guide.style.transform = "translate(-50%, -100%)";
+    guide.style.pointerEvents = "none";
+    guide.style.zIndex = "2";
+    guide.style.display = "none";
     const busyIcon = make("span", "fc-inboard-busy");
     busyIcon.setAttribute("aria-hidden", "true");
     busyIcon.innerHTML = ICONS.camera;
@@ -574,7 +597,7 @@
     const live = make("p", "fc-inboard-sr");
     live.setAttribute("role", "status");
     live.setAttribute("aria-live", "polite");
-    wrap.append(video, view, veil, over, shield, busyIcon, act, label, live);
+    wrap.append(video, view, veil, over, shield, guide, busyIcon, act, label, live);
 
     let mesh = null;
     try {
@@ -636,6 +659,42 @@
         act.title = t("cam.resume");
       }
       label.setAttribute("aria-label", t("cam.videoLabel"));
+      syncGuide();
+    }
+
+    function sayGuide(key, text) {
+      if (!text) return;
+      s.guideKey = key;
+      if (text === s.pageAnnounced) return;
+      s.pageAnnounced = text;
+      if (o.announce !== false) {
+        say(text);
+        return;
+      }
+      const region = doc.getElementById("status") || doc.getElementById("game-status");
+      if (region) region.textContent = text;
+    }
+
+    function syncGuide() {
+      const show = !s.closed && s.locked && s.outside && s.state === "locked";
+      guide.hidden = !show;
+      guide.style.display = show ? "block" : "none";
+      if (show) {
+        const msg = t("cam.s.center");
+        guide.textContent = msg;
+        if (doc.documentElement) doc.documentElement.dataset.guide = "center";
+        s.guideShown = true;
+        sayGuide("center", msg);
+      } else {
+        if (s.guideShown && doc.documentElement && doc.documentElement.dataset.guide === "center") {
+          delete doc.documentElement.dataset.guide;
+        }
+        s.guideShown = false;
+        if (s.guideKey === "center") {
+          s.guideKey = "";
+          s.pageAnnounced = "";
+        }
+      }
     }
 
     // One polite line for screen readers; the window itself has no text.
@@ -918,7 +977,9 @@
 
     function unlock() {
       s.locked = false;
+      s.outside = false;
       s.shown = null;
+      syncGuide();
     }
 
     function accept(result, got, now) {
@@ -932,7 +993,7 @@
       const ours = result.boardId === boardId;
       if (ours) {
         s.result = result;
-        s.outside = !!result.sheetId && offBoard(result.occupied);
+        s.outside = !!result.sheetId && (offBoard(result.occupied) || (result.handsLikely ? s.outside : offBoard(result.unexplained)));
       }
       const q = result.quality || {};
       const clear = !!result.H && result.fresh && q.markerCount >= LOCK_MARKS && (q.reprojError == null || q.reprojError <= LOCK_ERROR);
@@ -950,10 +1011,10 @@
         s.lastGoodAt = now;
         s.shown = { H: result.H, pw: got.pw, ph: got.ph, frame: got.frame };
         s.nextFrame = s.frames.indexOf(got.frame) === 0 ? 1 : 0;
-        drawView(true);
+        if (!s.outside) drawView(true);
+        setView(s.outside ? "camera" : "board");
         if (!s.locked) {
           s.locked = true;
-          setView("board");
           setState("locked");
           clearTimeout(s.findTimer);
           say(t("cam.boardFound") + " " + boardLabel(boardId));
@@ -964,6 +1025,7 @@
         setState("searching");
         announceFind();
       }
+      syncGuide();
       updateHeld(result, now);
       drawOverlay();
       deliver(result);
@@ -1073,6 +1135,9 @@
         e.style.left = s.centre.x.toFixed(1) + "px";
         e.style.top = s.centre.y.toFixed(1) + "px";
       }
+      guide.style.left = s.centre.x.toFixed(1) + "px";
+      guide.style.top = (y1 - Math.max(10, (y1 - y0) * 0.06)).toFixed(1) + "px";
+      guide.style.maxWidth = Math.max(140, Math.round((x1 - x0) * 0.62)) + "px";
       // one cell's edge on screen, for the size of the leak rings
       const ids = mesh.cellVerts.get(mesh.geometry.board.cells[Math.floor(mesh.geometry.board.cells.length / 2)].key);
       s.cellPx = Math.hypot(hv[2 * ids[1]] - hv[2 * ids[0]], hv[2 * ids[1] + 1] - hv[2 * ids[0] + 1]);
@@ -1439,13 +1504,56 @@
       // Cells the kit's pieces do not explain (a crooked piece, a pencil on
       // the board): a soft pulse on them, so the player sees what to put
       // straight. Still when motion is reduced.
-      if (s.locked && doubt) {
+      if (s.locked && !s.outside && doubt) {
         const phase = reduceMotion.matches ? 1 : 0.5 + 0.5 * Math.sin((performance.now() / 1100) * Math.PI * 2);
         if (!reduceMotion.matches) pulsing = true;
         ctx.save();
         ctx.globalAlpha = 0.3 + 0.5 * phase;
         cells(s.result.unexplained, STYLE.doubtFill, STYLE.doubtStroke, 1.6);
         ctx.restore();
+      }
+
+      // An oversized sheet with pieces beyond this board: draw this board's
+      // outline over the paper in the live camera picture through the sheet's H.
+      if (s.locked && s.outside && s.shown) {
+        const sh = s.shown;
+        const vw = sh.frame.canvas.width;
+        const vh = sh.frame.canvas.height;
+        if (vw > 0 && vh > 0) {
+          const kx = vw / sh.pw;
+          const ky = vh / sh.ph;
+          const fit = Math.max(s.cssW / vw, s.cssH / vh);
+          const ox = (s.cssW - vw * fit) / 2;
+          const oy = (s.cssH - vh * fit) / 2;
+          const pts = [];
+          let ok = true;
+          for (const v of mesh.loop) {
+            const q = apply3(sh.H, mesh.verts[v].x, mesh.verts[v].y);
+            if (!(q.w > 0)) {
+              ok = false;
+              break;
+            }
+            const cx = (q.x + 0.5) * kx * fit + ox;
+            const cy = (q.y + 0.5) * ky * fit + oy;
+            pts.push({ x: cx * sx, y: cy * sy });
+          }
+          if (ok && pts.length >= 3) {
+            ctx.save();
+            outlinePath(ctx, sx, sy);
+            ctx.clip();
+            ctx.beginPath();
+            pts.forEach((p, k) => {
+              if (k === 0) ctx.moveTo(p.x, p.y);
+              else ctx.lineTo(p.x, p.y);
+            });
+            ctx.closePath();
+            ctx.strokeStyle = STYLE.outline;
+            ctx.lineWidth = 2.2 * px;
+            ctx.lineJoin = "round";
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
       }
 
       // The window's edge, in the colour of the board's outline.
