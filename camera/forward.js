@@ -7,7 +7,8 @@
  * played on today, when it is played with the same pieces. camera/ without a
  * board, a board with no place of its own and an older sheet played with
  * other pieces (tri4-v1, the hexiamond triangle sheet) stay on this page; so
- * does camera/?board=<id>&stay. The QR code of tri4-v1 reads tri4, the id of
+ * does camera/?board=<id>&stay. tri13 stays on this page, which reads the whole
+ * sheet (03.12). The QR code of tri4-v1 reads tri4, the id of
  * the sheet that replaced it: it leads to the Mission III card, whose camera
  * hands a tri4-v1 sheet it sees back to this page (hub.js, onSheet).
  *
@@ -33,7 +34,6 @@
     hex4: HUB + "hex",
     "sq20-v1": "../square-lab/index.html#camera",
     "hex6-v1": "../hex-lab/index.html#camera",
-    tri13: "../triangle-lab/index.html#camera",
   };
   const SCRIPTS = [
     "../i18n.js?v=20261111es",
