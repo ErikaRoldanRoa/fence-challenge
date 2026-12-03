@@ -13,7 +13,7 @@
   function drawQr() {
     if (!qrEl || typeof window.QRCode !== 'function') return;
     var size = window.innerWidth >= 960
-      ? Math.max(88, Math.round(Math.min(window.innerWidth * 0.072, window.innerHeight * 0.12)))
+      ? Math.max(88, Math.round(Math.min(window.innerWidth * 0.12, window.innerHeight * 0.2)))
       : 120;
     if (Math.abs(size - lastQrSize) < 4 && qrEl.firstChild) return;
     lastQrSize = size;
