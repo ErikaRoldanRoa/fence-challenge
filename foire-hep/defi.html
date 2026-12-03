@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="darkreader-lock">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1117">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Fence Challenge · Défi du jour</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts/manrope.css?v=20261203a">
+<style>
+:root { --bg: #0d1117; --text: #e9f7ff; --cyan: #7ff2ff; --gold: #ffd24a; --muted: #9bb0c1; --green: #6dff7a; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body {
+  color: var(--text);
+  font-family: Manrope, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 30vw, 460px);
+  height: 100vh;
+  height: 100dvh;
+}
+#lab { width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+.panel {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 1.3vh, 14px);
+  padding: clamp(10px, 2vh, 22px) clamp(12px, 1.5vw, 22px);
+  background: radial-gradient(ellipse at 50% -10%, #1a2633 0, var(--bg) 70%);
+  border-left: 2px solid rgba(127, 242, 255, 0.2);
+}
+.kicker { margin: 0; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan); font-size: clamp(12px, 1.3vw, 20px); text-shadow: 0 0 16px rgba(127, 242, 255, 0.45); }
+h1 { margin: 0; font-weight: 800; color: var(--gold); font-size: clamp(20px, 2.3vw, 36px); line-height: 1.1; }
+.goal { margin: 0; color: var(--muted); font-size: clamp(13px, 1.15vw, 18px); line-height: 1.3; }
+.final { margin: 0; font-weight: 800; color: var(--gold); font-size: clamp(18px, 1.9vw, 28px); }
+.record { border: 2px solid var(--gold); border-radius: 18px; padding: clamp(5px, 1.1vh, 12px) 12px; text-align: center; box-shadow: 0 0 26px -10px var(--gold); }
+.lbl { margin: 0; font-weight: 700; font-size: clamp(11px, 1vw, 15px); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.big { margin: 0; font-weight: 800; font-size: clamp(38px, 5vw, 80px); line-height: 1; color: var(--gold); text-shadow: 0 0 22px rgba(255, 210, 74, 0.45); }
+.big small { font-size: 0.32em; color: var(--text); font-weight: 700; letter-spacing: 0.02em; }
+.who { margin: 2px 0 0; font-weight: 800; font-size: clamp(16px, 1.7vw, 27px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.max, .stats { margin: 0; font-size: clamp(13px, 1.2vw, 19px); line-height: 1.3; }
+.max b { color: var(--gold); }
+.stats b { color: var(--cyan); font-size: 1.2em; }
+ol.top { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; flex: 1 1 auto; min-height: 0; overflow: hidden; align-content: start; }
+ol.top li { display: grid; grid-template-columns: 1.7em minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 2px 8px; border-radius: 10px; font-size: clamp(14px, 1.3vw, 21px); }
+ol.top li:nth-child(odd) { background: rgba(255, 255, 255, 0.04); }
+ol.top li.me { background: rgba(109, 255, 122, 0.14); outline: 1px solid rgba(109, 255, 122, 0.5); }
+ol.top li.new { animation: flash 2.4s ease-out; }
+@keyframes flash { 0% { background: rgba(255, 210, 74, 0.55); } 100% { background: transparent; } }
+ol.top .p { color: var(--muted); font-weight: 800; }
+ol.top .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+ol.top .a { font-weight: 800; color: var(--cyan); }
+ol.top li.empty { display: block; color: var(--muted); text-align: center; }
+.mebox { border-top: 1px solid rgba(155, 176, 193, 0.25); padding-top: clamp(5px, 1.1vh, 12px); display: grid; gap: 4px; }
+.mename { margin: 0; font-weight: 800; font-size: clamp(17px, 1.8vw, 27px); color: var(--green); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meline { margin: 0; font-size: clamp(13px, 1.2vw, 18px); line-height: 1.3; }
+button { font: inherit; font-weight: 800; border: 0; border-radius: 999px; cursor: pointer; min-height: 48px; padding: 10px 18px; }
+#next { background: var(--cyan); color: var(--bg); font-size: clamp(15px, 1.3vw, 20px); }
+.status { margin: 0; min-height: 1.2em; font-size: 13px; color: var(--muted); }
+.credit { margin: 0; font-weight: 800; font-size: clamp(13px, 1.15vw, 18px); }
+.ask { position: fixed; inset: 0; z-index: 10; display: grid; place-items: start center; padding: 7vh 12px 12px; background: rgba(5, 8, 12, 0.84); overflow: auto; }
+.card { width: min(92vw, 540px); display: grid; gap: 12px; padding: 22px 24px; border-radius: 24px; background: var(--bg); border: 3px solid var(--gold); box-shadow: 0 0 60px -10px var(--gold); }
+.card h2 { margin: 0; color: var(--gold); font-size: 30px; font-weight: 800; }
+.card p { margin: 0; line-height: 1.35; }
+.card label { font-weight: 700; }
+.card input { font: inherit; font-size: 22px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--cyan); background: #121a24; color: var(--text); min-height: 52px; width: 100%; }
+.card .go { background: var(--gold); color: var(--bg); font-size: 22px; }
+.card .go:disabled { opacity: 0.5; cursor: default; }
+.card .cancel { background: transparent; color: var(--muted); border: 1px solid rgba(155, 176, 193, 0.4); min-height: 44px; }
+.card .fine { font-size: 15px; color: var(--muted); }
+.card .warn { color: var(--gold); font-weight: 700; }
+@media (max-aspect-ratio: 1/1) {
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .panel { height: auto; max-height: 44vh; border-left: 0; border-top: 2px solid rgba(127, 242, 255, 0.2); }
+  ol.top li:nth-child(n+4) { display: none; }
+  .goal { display: none; }
+}
+</style>
+</head>
+<body>
+<iframe id="lab" title="Fence Challenge · Grand hexagone" allow="camera"></iframe>
+<aside class="panel">
+  <p class="kicker">Fence Challenge · défi du jour</p>
+  <h1>Grand hexagone</h1>
+  <p class="goal" id="goal">Avec les pièces, fermez une clôture : plus elle entoure de cases, plus votre score est grand.</p>
+  <p class="final" id="final" hidden>Classement final</p>
+  <section class="record" aria-live="polite">
+    <p class="lbl">Record du jour</p>
+    <p class="big"><span id="recArea">–</span> <small id="recUnit">cases</small></p>
+    <p class="who" id="recWho">À vous de jouer !</p>
+  </section>
+  <p class="max" id="max" hidden></p>
+  <p class="stats" id="stats"></p>
+  <ol class="top" id="top"></ol>
+  <section class="mebox" id="mebox" hidden>
+    <p class="lbl">Joue maintenant</p>
+    <p class="mename" id="meName"></p>
+    <p class="meline" id="meLine" aria-live="polite"></p>
+    <button id="next" type="button">Nouveau joueur</button>
+  </section>
+  <p class="status" id="status" role="status"></p>
+  <p class="credit">Fence Challenge · Dr. Erika Roldán Roa</p>
+</aside>
+<div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askTitle" hidden>
+  <form class="card" id="askForm" autocomplete="off">
+    <h2 id="askTitle">Relevez le défi !</h2>
+    <p>Avec les pièces, fermez une clôture : plus elle entoure de cases, plus votre score est grand.</p>
+    <label for="who">Prénom ou pseudo</label>
+    <input id="who" name="who" type="text" maxlength="20" autocapitalize="words" spellcheck="false" required>
+    <button class="go" id="go" type="submit">Jouer</button>
+    <p class="fine">Votre prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui.</p>
+    <p class="warn" id="askWarn" hidden></p>
+    <button class="cancel" id="cancel" type="button" hidden>Annuler</button>
+  </form>
+</div>
+<script src="config.js?v=20261203a"></script>
+<script src="defi.js?v=20261203a"></script>
+</body>
+</html>
