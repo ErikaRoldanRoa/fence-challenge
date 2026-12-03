@@ -7,13 +7,22 @@ Zurich time, and the contest ends the same day at 19:30. Checked: before 08:00 n
 in; after 19:30 the way in is replaced by the questionnaire's QR code on the screen and on the results sheet (nobody plays any more); every QR code decodes to the address of the
 page with the contest's event id; the link leads to the questionnaire in the words of a contest; everyone who plays is offered it, the Cigales and the public group
 (?g=cirm), at the same moments; a second call adds nothing."""
-import json, sys
+import atexit, functools, http.server, json, pathlib, sys, threading
 
 import cv2
 import numpy as np
 from playwright.sync_api import sync_playwright
 
-BASE = sys.argv[1].rstrip("/") + "/"
+if len(sys.argv) > 1:
+    BASE = sys.argv[1].rstrip("/") + "/"
+else:
+    class _Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    _srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(pathlib.Path(__file__).resolve().parent.parent)))
+    threading.Thread(target=_srv.serve_forever, daemon=True).start()
+    atexit.register(lambda: (_srv.shutdown(), _srv.server_close()))
+    BASE = f"http://127.0.0.1:{_srv.server_address[1]}/"
 EVENT = "2026-10-22-cirm-cigales-enchivas"
 URL = f"{BASE}retours/?e={EVENT}"
 BEFORE, OPEN, FINAL = "2026-10-21T10:00:00+02:00", "2026-10-22T09:00:00+02:00", "2026-10-22T20:00:00+02:00"

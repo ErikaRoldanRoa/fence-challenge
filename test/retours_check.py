@@ -7,17 +7,26 @@ The network is faked: the contest's server is answered by this script, so every 
 contest pages stay byte-identical in what they show and send; the one POST carries the instrument, the event, the answers (age or role, never both) and nothing else;
 a send with no network is kept and goes out once the network is back, exactly once; an event id is reduced to letters, digits and dashes; nothing scrolls sideways on a
 320 px screen or at the tested width at any step; the focus follows the question."""
-import argparse, json, os, re, sys
+import argparse, atexit, functools, http.server, json, os, pathlib, re, sys, threading
 
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser()
-ap.add_argument("base_url")
+ap.add_argument("base_url", nargs="?")
 ap.add_argument("--browser", default=os.environ.get("FC_BROWSER", "chromium"), choices=("chromium", "webkit", "firefox"))
 ap.add_argument("--width", type=int, default=int(os.environ.get("FC_WIDTH", "390")))
 args = ap.parse_args()
 
-BASE = args.base_url.rstrip("/") + "/"
+if args.base_url:
+    BASE = args.base_url.rstrip("/") + "/"
+else:
+    class _Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    _srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(pathlib.Path(__file__).resolve().parent.parent)))
+    threading.Thread(target=_srv.serve_forever, daemon=True).start()
+    atexit.register(lambda: (_srv.shutdown(), _srv.server_close()))
+    BASE = f"http://127.0.0.1:{_srv.server_address[1]}/"
 ENGINE = args.browser
 MAIN_SIZE = (args.width, 900 if args.width >= 900 else 844)
 failures, count = [], 0

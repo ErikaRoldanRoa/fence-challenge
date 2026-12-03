@@ -9,11 +9,20 @@ it; the teams with no fence on a grand board last), the four prizes (the Cigales
 the total), the order and the length of each board's list, one player is one pseudonym, names shown as text (a name that is HTML does nothing), the end of the
 contest, nothing that spills out of its box or is cut on the A3 page, the PDF (one page, A3), the phone (no sideways scroll), an empty contest, a server that
 does not answer."""
-import json, os, re, sys
+import atexit, functools, http.server, json, os, pathlib, re, sys, threading
 
 from playwright.sync_api import sync_playwright
 
-BASE = sys.argv[1].rstrip("/") + "/"
+if len(sys.argv) > 1:
+    BASE = sys.argv[1].rstrip("/") + "/"
+else:
+    class _Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    _srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(pathlib.Path(__file__).resolve().parent.parent)))
+    threading.Thread(target=_srv.serve_forever, daemon=True).start()
+    atexit.register(lambda: (_srv.shutdown(), _srv.server_close()))
+    BASE = f"http://127.0.0.1:{_srv.server_address[1]}/"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp/results-check"
 os.makedirs(OUT, exist_ok=True)
 failures, count = [], 0
