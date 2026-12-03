@@ -1,10 +1,10 @@
 {
- "updated": "12:44",
- "n": 11,
+ "updated": "13:16",
+ "n": 12,
  "roles": [
   [
    "étudiant·es HEP",
-   8
+   9
   ],
   [
    "enseignant·es et formateur·trices",
@@ -18,19 +18,19 @@
   ],
   [
    "Captivant",
-   55
+   58
   ],
   [
    "Stimulant",
-   55
+   58
   ],
   [
    "Agréable",
-   36
+   33
   ],
   [
    "Intéressant",
-   27
+   25
   ]
  ],
  "statements": [
@@ -44,23 +44,23 @@
   ],
   [
    "Le contenu était exigeant pour moi.",
-   64
+   58
   ],
   [
    "Le contenu était pertinent par rapport à ma vie quotidienne.",
-   55
+   58
   ],
   [
    "L'activité ressemble à ce qu'on fait tous les jours en classe.",
-   27
+   33
   ]
  ],
  "understood": {
-  "full": 64,
-  "partly": 27
+  "full": 58,
+  "partly": 33
  },
  "interest": {
   "all": 100,
-  "very": 45
+  "very": 50
  }
 }
