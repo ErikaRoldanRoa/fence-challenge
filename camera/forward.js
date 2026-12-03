@@ -47,9 +47,9 @@
     "../vendor/js-aruco2/aruco.js",
     "../vendor/js-aruco2/dictionaries/aruco_4x4_1000.js",
     "../vendor/qrcode-generator/qrcode.js",
-    "boards.js",
+    "boards.js?v=20261203b",
     "core.js",
-    "view.js",
+    "view.js?v=20261203b",
   ];
   window.FenceForward = { PLACE, SCRIPTS, VIA_PLAY };
   try {
