@@ -532,12 +532,20 @@
     st.borrowed = borrowed;
     st.track = stream.getVideoTracks()[0] || null;
     st.torch = false;
+    const fallbackToOwn = () => {
+      if (!st.borrowed || st.stream !== stream || st.frameSeen) return;
+      stopTracks(false);
+      startCamera(true);
+    };
     if (st.track) {
       st.track.addEventListener("ended", () => {
-        if (st.stream === stream) {
-          stopTracks(false);
-          if (st.mode === "live" || st.mode === "tap") setMode("stopped");
+        if (st.stream !== stream) return;
+        if (borrowed && !st.frameSeen) {
+          fallbackToOwn();
+          return;
         }
+        stopTracks(false);
+        if (st.mode === "live" || st.mode === "tap") setMode("stopped");
       });
       try {
         st.settings = st.track.getSettings ? st.track.getSettings() : {};
@@ -545,11 +553,6 @@
         st.settings = {};
       }
     }
-    const fallbackToOwn = () => {
-      if (!st.borrowed || st.stream !== stream || st.frameSeen) return;
-      stopTracks(false);
-      startCamera(true);
-    };
     if (borrowed) {
       st.borrowTimer = setTimeout(fallbackToOwn, BORROW_FRAME_MS);
     }
@@ -672,14 +675,12 @@
       st.track = null;
       st.torch = false;
     }
-    if (el.video.srcObject) {
-      try {
-        el.video.pause();
-      } catch (e) {
-        /* nothing to pause */
-      }
-      el.video.srcObject = null;
+    try {
+      el.video.pause();
+    } catch (e) {
+      /* nothing to pause */
     }
+    el.video.srcObject = null;
   }
 
   // Keep the last camera frame on screen (the drawing stays over it).

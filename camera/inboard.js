@@ -484,6 +484,7 @@
       borrowTimer: 0,
       frameSeen: false,
       userClosing: false,
+      userCloseTimer: 0,
       stoppedByUser: false,
       track: null,
       tracker: null,
@@ -751,14 +752,12 @@
           cur.getTracks().forEach((tr) => tr.stop());
         }
       }
-      if (video.srcObject) {
-        try {
-          video.pause();
-        } catch (e) {
-          /* nothing to pause */
-        }
-        video.srcObject = null;
+      try {
+        video.pause();
+      } catch (e) {
+        /* nothing to pause */
       }
+      video.srcObject = null;
     }
 
     async function startCamera(ownOnly) {
@@ -830,16 +829,21 @@
       s.stream = stream;
       s.borrowed = borrowed;
       s.track = stream.getVideoTracks()[0] || null;
-      if (s.track) {
-        s.track.addEventListener("ended", () => {
-          if (s.stream === stream && !s.closed) suspend();
-        });
-      }
       const fallbackToOwn = () => {
         if (s.closed || !s.borrowed || s.stream !== stream || s.frameSeen) return;
         stopTracks(false);
         startCamera(true);
       };
+      if (s.track) {
+        s.track.addEventListener("ended", () => {
+          if (s.stream !== stream || s.closed) return;
+          if (borrowed && !s.frameSeen) {
+            fallbackToOwn();
+            return;
+          }
+          suspend();
+        });
+      }
       if (borrowed) {
         s.borrowTimer = setTimeout(fallbackToOwn, BORROW_FRAME_MS);
       }
@@ -1007,6 +1011,54 @@
       return { image: s.proc.ctx.getImageData(0, 0, pw, ph), frame, pw, ph };
     }
 
+    function foreignSheetSeen(image, now) {
+      const B = root.FenceBoards;
+      if (!B || typeof B.lookupMarker !== "function" || typeof B.get !== "function" || !root.AR) return false;
+      if (s.tracker && typeof s.tracker.reset === "function") s.tracker.reset();
+      let markers;
+      try {
+        if (!s.arDetector) s.arDetector = new root.AR.Detector({ dictionaryName: "ARUCO_4X4_1000", maxHammingDistance: 1 });
+        markers = s.arDetector.detect(image);
+      } catch (e) {
+        return false;
+      }
+      const byBoard = new Map();
+      for (const m of markers || []) {
+        const hit = B.lookupMarker(m.id);
+        if (!hit || hit.kind !== "corner" || hit.boardId === boardId) continue;
+        let corners = byBoard.get(hit.boardId);
+        if (!corners) {
+          corners = new Set();
+          byBoard.set(hit.boardId, corners);
+        }
+        corners.add(hit.corner);
+      }
+      let best = null;
+      let bestN = 0;
+      for (const [id, corners] of byBoard) {
+        if (corners.size > bestN) {
+          best = id;
+          bestN = corners.size;
+        }
+      }
+      if (best && bestN >= LOCK_MARKS && B.get(best)) {
+        if (!s.sheetsSeen) s.sheetsSeen = new Set();
+        if (!s.sheetsSeen.has(best)) {
+          s.sheetsSeen.add(best);
+          call("onSheet", best);
+        }
+      }
+      s.readFails = 0;
+      if (s.locked && now - s.lastGoodAt > LOST_MS) {
+        unlock();
+        setView("camera");
+        setState("searching");
+        announceFind();
+        drawOverlay();
+      }
+      return true;
+    }
+
     function readFrame(now, token) {
       let got;
       let out = null;
@@ -1015,6 +1067,9 @@
         got = grab();
         out = s.tracker.process(got.image, { now });
       } catch (e) {
+        if (got && e && /Lattice module not loaded/.test(String(e.message || e)) && foreignSheetSeen(got.image, now)) {
+          return;
+        }
         out = null;
         failed = true;
       }
@@ -1592,7 +1647,10 @@
 
     function close(opts) {
       if (s.closed) return;
+      clearTimeout(s.userCloseTimer);
+      s.userCloseTimer = 0;
       const stopShared = !!(opts && opts.stop) || s.userClosing;
+      s.userClosing = false;
       s.stoppedByUser = stopShared;
       stopTracks(stopShared);
       s.closed = true;
@@ -1630,21 +1688,40 @@
     shield.addEventListener("click", () => {
       if (s.state === "stopped" || s.state.indexOf("error:") === 0) resume();
     });
+    function armUserClosing() {
+      s.userClosing = true;
+      clearTimeout(s.userCloseTimer);
+      s.userCloseTimer = setTimeout(() => {
+        s.userCloseTimer = 0;
+        s.userClosing = false;
+      }, 0);
+    }
+    function clearUserClosing() {
+      clearTimeout(s.userCloseTimer);
+      s.userCloseTimer = 0;
+      s.userClosing = false;
+    }
     listen(
       doc,
       "click",
       (e) => {
         const t0 = e && e.target;
-        const btn = t0 && typeof t0.closest === "function" ? t0.closest("#camera-toggle, #camera-chip, [data-cam]") : null;
-        if (btn && btn.getAttribute("aria-pressed") === "true") {
-          s.userClosing = true;
-          later(() => {
-            s.userClosing = false;
-          });
-        }
+        const el0 = t0 && (typeof t0.closest === "function" ? t0 : t0.parentElement);
+        const btn = el0 && typeof el0.closest === "function" ? el0.closest("#camera-toggle, #camera-chip, [data-cam]") : null;
+        if (btn && btn.getAttribute("aria-pressed") === "true") armUserClosing();
       },
       true
     );
+    listen(root, "click", clearUserClosing);
+    listen(
+      root,
+      "keydown",
+      (e) => {
+        if (e.key === "Escape") armUserClosing();
+      },
+      true
+    );
+    listen(root, "keydown", clearUserClosing);
     listen(doc, "visibilitychange", () => {
       if (doc.visibilityState === "hidden") suspend();
     });

@@ -27,6 +27,9 @@
 
   let current = null;
   let pending = null;
+  let pendingWaiters = 0;
+  let heldDenial = null;
+  let denialTimer = 0;
   let borrowers = 0;
   let idleTimer = 0;
   let gen = 0;
@@ -64,11 +67,21 @@
     });
   }
 
+  function clearDenial() {
+    heldDenial = null;
+    if (denialTimer) {
+      clearTimeout(denialTimer);
+      denialTimer = 0;
+    }
+  }
+
   function stopAll() {
     gen += 1;
     clearIdle();
+    clearDenial();
     borrowers = 0;
     pending = null;
+    pendingWaiters = 0;
     const s = current;
     current = null;
     rawStop(s);
@@ -76,6 +89,11 @@
 
   function acquire() {
     clearIdle();
+    if (heldDenial) {
+      const err = heldDenial;
+      clearDenial();
+      return Promise.reject(err);
+    }
     if (current && isLive(current)) {
       borrowers += 1;
       return Promise.resolve(current);
@@ -86,7 +104,11 @@
       return Promise.reject(new Error("Camera API unavailable"));
     }
     borrowers += 1;
-    if (pending) return pending;
+    if (pending) {
+      pendingWaiters += 1;
+      return pending;
+    }
+    pendingWaiters = 1;
     const myGen = ++gen;
     const req = md.getUserMedia(CONSTRAINTS).then(
       (stream) => {
@@ -95,6 +117,7 @@
           throw new DOMException("Stream stopped", "AbortError");
         }
         pending = null;
+        pendingWaiters = 0;
         current = stream;
         const tracks = typeof stream.getTracks === "function" ? stream.getTracks() : [];
         tracks.forEach((tr) => {
@@ -112,9 +135,16 @@
       },
       (err) => {
         if (myGen === gen) {
+          const solo = pendingWaiters <= 1;
           pending = null;
+          pendingWaiters = 0;
           borrowers = 0;
           clearIdle();
+          const name = (err && err.name) || "";
+          if (solo && (name === "NotAllowedError" || name === "PermissionDeniedError")) {
+            heldDenial = err;
+            denialTimer = setTimeout(clearDenial, 15000);
+          }
         }
         throw err;
       }
