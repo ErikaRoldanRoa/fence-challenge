@@ -21,6 +21,7 @@
  */
 (function () {
   "use strict";
+  const VIA_PLAY = true;
   const HUB = "../index.html#camera=";
   const PLACE = {
     sq9: HUB + "sq",
@@ -46,16 +47,22 @@
     "../vendor/js-aruco2/aruco.js",
     "../vendor/js-aruco2/dictionaries/aruco_4x4_1000.js",
     "../vendor/qrcode-generator/qrcode.js",
-    "boards.js",
+    "boards.js?v=20261203d",
     "core.js",
-    "view.js",
+    "view.js?v=20261203b",
   ];
-  window.FenceForward = { PLACE, SCRIPTS };
+  window.FenceForward = { PLACE, SCRIPTS, VIA_PLAY };
   try {
     const params = new URLSearchParams(window.location.search);
     const asked = params.get("board");
     if (!params.has("stay") && asked && Object.prototype.hasOwnProperty.call(PLACE, asked)) {
-      window.location.replace(PLACE[asked]);
+      let inPlay = false;
+      try {
+        inPlay = window.self !== window.top && !!(window.parent && window.parent.FenceStream && window.parent.FenceStream.isVisitPage);
+      } catch (e) {
+        inPlay = false;
+      }
+      window.location.replace(VIA_PLAY && !inPlay ? "../play/?board=" + encodeURIComponent(asked) : PLACE[asked]);
       return;
     }
   } catch (e) {

@@ -40,6 +40,7 @@
   const CONTINUE_BOARDS = new Set(["sq9", "hex5", "tri4", "sq20", "sq20-classic"]);
   const IMPORT_KEY = "fc-paper-import";
   const COUNT_FIRST_KEY = "fc-paper-count-first";
+  const BORROW_FRAME_MS = 2000; // without a frame by then, fall back to this page's own getUserMedia
   const CONSTRAINTS = {
     audio: false,
     video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
@@ -110,13 +111,22 @@
 
   const reduceMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   const homeScreenIOS = window.navigator.standalone === true;
-  const cameraApi = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const visitStream = (() => {
+    try {
+      if (window.self === window.parent || window.parent !== window.top) return null;
+      const fs = window.parent && window.parent.FenceStream;
+      return fs && fs.isVisitPage === true && typeof fs.acquire === "function" && typeof fs.release === "function" ? fs : null;
+    } catch (e) {
+      return null;
+    }
+  })();
+  const cameraApi = !!((navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || visitStream);
   const coarsePointer = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
-  // Inside another site's frame the camera never starts: that site could
-  // cover the page with its own buttons.
+  // Inside another site's frame (or a same-origin frame other than play/) the
+  // camera never starts: that site could cover the page with its own buttons.
   const framed = (() => {
     try {
-      return window.top !== window.self;
+      return window.top !== window.self && !visitStream;
     } catch (e) {
       return true;
     }
@@ -125,6 +135,10 @@
   const st = {
     mode: "start",
     stream: null,
+    borrowed: false,
+    borrowing: false,
+    borrowTimer: 0,
+    frameSeen: false,
     track: null,
     torch: false,
     tracker: null,
@@ -388,7 +402,7 @@
   function failCamera(key) {
     st.cameraFailed = true;
     st.cameraError = key;
-    stopTracks();
+    stopTracks(false);
     st.fromSheet = true;
     showPhotoOption(true);
     setMode("error");
@@ -400,6 +414,13 @@
   function clearStartTimer() {
     clearTimeout(st.startTimer);
     st.startTimer = 0;
+  }
+
+  function clearBorrowTimer() {
+    if (st.borrowTimer) {
+      clearTimeout(st.borrowTimer);
+      st.borrowTimer = 0;
+    }
   }
 
   // The camera has not answered for a while (a permission question left open,
@@ -415,24 +436,34 @@
     focusIfLost(el.photoBtn, el.sheet);
   }
 
-  function stopStream(stream) {
+  function stopStream(stream, borrowed, stopShared) {
     if (!stream) return;
-    stream.getTracks().forEach((tr) => tr.stop());
+    if (borrowed && visitStream) {
+      try {
+        visitStream.release(stream, stopShared ? { stop: true } : undefined);
+      } catch (e) {
+        /* parent stream already gone */
+      }
+    } else {
+      stream.getTracks().forEach((tr) => tr.stop());
+    }
     if (st.stream === stream) {
       st.stream = null;
       st.track = null;
+      st.borrowed = false;
       st.torch = false;
     }
     if (el.video.srcObject === stream) el.video.srcObject = null;
   }
 
-  async function startCamera() {
+  async function startCamera(ownOnly) {
+    const forceOwn = ownOnly === true;
     if (framed) return;
     if (!cameraApi || !Camera) {
       failCamera("cam.err.unsupported");
       return;
     }
-    if (st.mode === "starting" && !st.slowStart) return;
+    if (st.mode === "starting" && !st.slowStart && !forceOwn) return;
     // Each start gets its own token: a request that is overtaken (a new tap,
     // the page hidden, a photo chosen, Close) stops its own stream.
     const token = ++st.startToken;
@@ -441,32 +472,80 @@
     if (from !== "starting") st.fromSheet = from === "start" || from === "error";
     st.slowStart = false;
     clearStartTimer();
+    clearBorrowTimer();
+    st.frameSeen = false;
     setMode("starting");
     if (st.fromSheet) sheetMessage(homeScreenIOS ? "cam.err.homeScreen" : "");
     else showStatus({ key: "starting" }, true);
     st.startTimer = setTimeout(() => slowStart(token), START_TIMEOUT_MS);
     let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS);
-    } catch (err) {
-      if (token === st.startToken) failCamera(errorKey(err));
-      return;
-    }
-    if (token !== st.startToken || st.mode !== "starting") {
-      stopStream(stream);
-      return;
+    let borrowed = false;
+    if (visitStream && !forceOwn) {
+      st.borrowing = true;
+      try {
+        stream = await visitStream.acquire();
+        borrowed = true;
+      } catch (err) {
+        st.borrowing = false;
+        if (token !== st.startToken) return;
+        const key = errorKey(err);
+        if (key === "cam.err.denied") {
+          failCamera(key);
+          return;
+        }
+        startCamera(true);
+        return;
+      }
+      if (!st.borrowing || token !== st.startToken || st.mode !== "starting") {
+        if (st.borrowing) {
+          st.borrowing = false;
+          stopStream(stream, true, false);
+        }
+        return;
+      }
+      st.borrowing = false;
+      const tracks = stream && typeof stream.getVideoTracks === "function" ? stream.getVideoTracks() : [];
+      if (!tracks.length || !tracks.some((tr) => tr.readyState === "live")) {
+        stopStream(stream, true, false);
+        startCamera(true);
+        return;
+      }
+    } else {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        failCamera("cam.err.unsupported");
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS);
+      } catch (err) {
+        if (token === st.startToken) failCamera(errorKey(err));
+        return;
+      }
+      if (token !== st.startToken || st.mode !== "starting") {
+        stopStream(stream, false, false);
+        return;
+      }
     }
     clearStartTimer();
-    if (st.stream && st.stream !== stream) stopStream(st.stream);
+    if (st.stream && st.stream !== stream) stopStream(st.stream, st.borrowed, false);
     st.stream = stream;
+    st.borrowed = borrowed;
     st.track = stream.getVideoTracks()[0] || null;
     st.torch = false;
+    const fallbackToOwn = () => {
+      if (!st.borrowed || st.stream !== stream || st.frameSeen) return;
+      stopTracks(false);
+      startCamera(true);
+    };
     if (st.track) {
       st.track.addEventListener("ended", () => {
-        if (st.stream === stream) {
-          stopTracks();
-          if (st.mode === "live" || st.mode === "tap") setMode("stopped");
+        if (st.stream !== stream) return;
+        if (borrowed && !st.frameSeen) {
+          fallbackToOwn();
+          return;
         }
+        stopTracks(false);
+        if (st.mode === "live" || st.mode === "tap") setMode("stopped");
       });
       try {
         st.settings = st.track.getSettings ? st.track.getSettings() : {};
@@ -474,25 +553,38 @@
         st.settings = {};
       }
     }
+    if (borrowed) {
+      st.borrowTimer = setTimeout(fallbackToOwn, BORROW_FRAME_MS);
+    }
     el.video.srcObject = stream;
     let played = true;
     try {
       await el.video.play();
-    } catch (e) {
+    } catch (err) {
+      if (token !== st.startToken || st.stream !== stream) return;
+      const name = (err && err.name) || "";
+      if (borrowed && name !== "NotAllowedError" && name !== "PermissionDeniedError") {
+        fallbackToOwn();
+        return;
+      }
       played = false; // autoplay refused: the player starts the picture with a tap
     }
-    if (token === st.startToken && !el.video.videoWidth) {
+    if (token === st.startToken && !el.video.videoWidth && played) {
       await new Promise((resolve) => {
         const done = () => {
           el.video.removeEventListener("loadedmetadata", done);
           resolve();
         };
         el.video.addEventListener("loadedmetadata", done);
-        setTimeout(done, 3000);
+        setTimeout(done, borrowed ? BORROW_FRAME_MS : 3000);
       });
     }
     if (token !== st.startToken || st.mode !== "starting" || st.stream !== stream) {
-      stopStream(stream);
+      if (st.stream === stream) stopStream(stream, borrowed, false);
+      return;
+    }
+    if (borrowed && played && !el.video.videoWidth) {
+      fallbackToOwn();
       return;
     }
     st.cameraFailed = false;
@@ -518,6 +610,7 @@
     checkCameras();
     const fromSheet = st.fromSheet;
     if (!played) {
+      clearBorrowTimer();
       st.needsTap = true;
       setMode("tap");
       focusIfLost(el.pauseBtn, el.sheet);
@@ -528,6 +621,15 @@
   }
 
   function goLive() {
+    if (st.borrowed && st.stream && !st.frameSeen && !st.borrowTimer) {
+      const cur = st.stream;
+      st.borrowTimer = setTimeout(() => {
+        if (st.borrowed && st.stream === cur && !st.frameSeen) {
+          stopTracks(false);
+          startCamera(true);
+        }
+      }, BORROW_FRAME_MS);
+    }
     st.needsTap = false;
     setMode("live");
     showStatus(st.result ? statusFor(st.result, false) : { key: "find" }, true);
@@ -535,25 +637,50 @@
     runLoop();
   }
 
-  function stopTracks() {
+  function stopTracks(stopShared) {
     st.loop += 1;
     st.startToken += 1;
     clearStartTimer();
+    clearBorrowTimer();
     st.slowStart = false;
     st.needsTap = false;
     st.busy = false;
-    if (st.stream) st.stream.getTracks().forEach((tr) => tr.stop());
-    st.stream = null;
-    st.track = null;
-    st.torch = false;
-    if (el.video.srcObject) {
-      try {
-        el.video.pause();
-      } catch (e) {
-        /* nothing to pause */
+    if (st.borrowing) {
+      st.borrowing = false;
+      if (visitStream) {
+        try {
+          visitStream.release(null, stopShared ? { stop: true } : undefined);
+        } catch (e) {
+          /* parent stream already gone */
+        }
       }
-      el.video.srcObject = null;
     }
+    if (st.stream) {
+      const cur = st.stream;
+      const wasBorrowed = st.borrowed;
+      st.stream = null;
+      st.track = null;
+      st.borrowed = false;
+      st.torch = false;
+      if (wasBorrowed && visitStream) {
+        try {
+          visitStream.release(cur, stopShared ? { stop: true } : undefined);
+        } catch (e) {
+          /* parent stream already gone */
+        }
+      } else if (!wasBorrowed) {
+        cur.getTracks().forEach((tr) => tr.stop());
+      }
+    } else {
+      st.track = null;
+      st.torch = false;
+    }
+    try {
+      el.video.pause();
+    } catch (e) {
+      /* nothing to pause */
+    }
+    el.video.srcObject = null;
   }
 
   // Keep the last camera frame on screen (the drawing stays over it).
@@ -606,7 +733,7 @@
   function pause() {
     if (st.mode !== "live") return;
     freezeFrame();
-    stopTracks();
+    stopTracks(true);
     setMode("paused");
   }
 
@@ -629,7 +756,7 @@
   function suspend() {
     const was = st.mode;
     if (was === "live") freezeFrame();
-    stopTracks();
+    stopTracks(false);
     if (was === "live" || was === "tap") setMode("stopped");
     else if (was === "starting") setMode(st.fromSheet ? "start" : "stopped");
   }
@@ -650,6 +777,10 @@
       if (token !== st.loop || st.mode !== "live") return;
       const now = performance.now();
       const fresh = useVFC || video.currentTime !== st.lastVideoTime;
+      if (fresh && video.readyState >= 2 && video.videoWidth > 0 && !st.frameSeen) {
+        st.frameSeen = true;
+        clearBorrowTimer();
+      }
       if (fresh && !st.busy && now - st.lastProcessAt >= MIN_FRAME_MS && video.readyState >= 2 && video.videoWidth > 0) {
         st.lastVideoTime = video.currentTime;
         st.lastProcessAt = now;
@@ -746,7 +877,7 @@
 
   async function analysePhoto(file) {
     if (!file) return;
-    stopTracks();
+    stopTracks(false);
     st.result = null;
     st.taggedBoard = null;
     st.boardSeen = false;
@@ -1223,12 +1354,12 @@
     } catch (e) {
       return;
     }
-    stopTracks();
+    stopTracks(false);
     location.href = homeUrl(boardId, true);
   }
 
   function close() {
-    stopTracks();
+    stopTracks(false);
     let back = null;
     try {
       const ref = document.referrer ? new URL(document.referrer) : null;
@@ -1760,7 +1891,7 @@
       if (!e.persisted) return;
       if (st.mode === "starting") setMode(st.fromSheet ? "start" : "stopped");
       else if (st.mode === "live" || st.mode === "tap") {
-        stopTracks();
+        stopTracks(false);
         setMode("stopped");
       }
     });
