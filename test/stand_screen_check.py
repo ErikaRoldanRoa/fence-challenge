@@ -55,7 +55,7 @@ FENCES = [
     {"name": "Galaxie-verte", "team": "", "board": "hex6", "area": 31, "at": "2026-12-03T10:14:00Z"},
     {"name": "Renard-agile", "team": "", "board": "hex6", "area": 29, "at": "2026-12-03T10:40:00Z"},
     {"name": "Lynx-vif", "team": "", "board": "hex6", "area": 29, "at": "2026-12-03T10:18:00Z"},
-    {"name": "Colibri-bleu", "team": "", "board": "hex6", "area": 27, "at": "2026-12-03T10:45:00Z"},
+    {"name": "Mésange-bleue", "team": "", "board": "hex6", "area": 27, "at": "2026-12-03T10:45:00Z"},
     {"name": "Quartz-blanc", "team": "", "board": "tri10", "area": 104, "at": "2026-12-03T10:09:00Z"},
     {"name": "Soleil-clair", "team": "", "board": "tri10", "area": 98, "at": "2026-12-03T10:30:00Z"},
     {"name": "Flocon-pur", "team": "", "board": "tri10", "area": 91, "at": "2026-12-03T10:50:00Z"},
@@ -76,7 +76,7 @@ EXPECTED_TOP = {
         ("Galaxie-verte", 31),
         ("Lynx-vif", 29),
         ("Renard-agile", 29),
-        ("Colibri-bleu", 27),
+        ("Mésange-bleue", 27),
     ],
     "tri10": [
         ("Quartz-blanc", 104),
