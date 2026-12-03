@@ -47,6 +47,8 @@ from urllib.parse import parse_qs, urlparse
 
 import cv2
 import numpy as np
+from datetime import datetime, timedelta, timezone
+
 from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parent.parent
@@ -92,12 +94,21 @@ GIF_1X1 = (
     b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
 )
 
+def _iso(t):
+    return t.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+_NOW = datetime.now(timezone.utc)
+# A ticket as the door writes it: stand/ticket.js drops one with neither closes nor created.
 TICKET = {
     "api": "https://script.google.com/macros/s/TEST/exec",
     "workshop": "test-visit",
     "token": "x",
     "device": "test-dev",
     "name": "Test",
+    "opens": _iso(_NOW - timedelta(hours=1)),
+    "closes": _iso(_NOW + timedelta(hours=3)),
+    "created": _iso(_NOW),
 }
 
 NOT_VISIT_HTML = """<!doctype html>
