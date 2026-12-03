@@ -15,24 +15,23 @@
 
   function drawQr() {
     if (!joinUrl) { if (joinEl) joinEl.hidden = true; return; }
-    if (!qrEl || typeof window.QRCode !== 'function') return;
+    if (!qrEl || typeof window.qrcode !== 'function') return;
     var size = window.innerWidth >= 960
       ? Math.max(88, Math.round(Math.min(window.innerWidth * 0.12, window.innerHeight * 0.2)))
       : 120;
     if (Math.abs(size - lastQrSize) < 4 && qrEl.firstChild) return;
     lastQrSize = size;
-    qrEl.innerHTML = '';
     try {
-      new window.QRCode(qrEl, {
-        text: joinUrl,
-        width: size,
-        height: size,
-        colorDark: '#0d1117',
-        colorLight: '#ffffff',
-        correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0
-      });
-      var img = qrEl.querySelector('img');
-      if (img) img.alt = 'Code QR pour inscrire votre score';
+      var qr = window.qrcode(0, 'M');
+      qr.addData(joinUrl);
+      qr.make();
+      var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(size / (n + 8)));
+      var img = document.createElement('img');
+      img.alt = 'Code QR pour inscrire votre score';
+      img.width = img.height = cell * (n + 8);
+      img.src = qr.createDataURL(cell, cell * 4);
+      qrEl.textContent = '';
+      qrEl.appendChild(img);
     } catch (e) {}
   }
 
