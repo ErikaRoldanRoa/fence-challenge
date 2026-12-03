@@ -706,14 +706,14 @@
       '" stroke-width="1.9" stroke-linejoin="round"><path d="M3.5 8.2h3.6l1.7-2.6h6.4l1.7 2.6h3.6v10.6H3.5z"/><circle cx="12" cy="13.3" r="3.3"/></g>';
   }
 
-  // The credit, as on the hub: by THE LEARNING MACHINE · CEO Dr. Erika Roldán.
+  // The credit, as on the hub, with the author name scaled up.
   function creditRuns(by, size) {
     return [
       { text: by, size, weight: 500 },
       { text: "THE LEARNING MACHINE", size, weight: 800, track: 0.1, gap: 0.3 },
       { text: "·", size, weight: 500, gap: 0.35 },
       { text: "CEO", size: size * 0.86, weight: 600, track: 0.08, gap: 0.52 },
-      { text: "Dr. Erika Roldán", size, weight: 800, gap: 0.3 },
+      { text: "Dr. Erika Roldán Roa", size: size * 1.4, weight: 800, gap: 0.22 },
     ];
   }
 
@@ -831,26 +831,34 @@
     });
     const lstart = lend - (widest * f0 - 0.12 * lsz); // mono advances are exact
     out += '<g class="kit-cam" aria-hidden="true">' + cameraIcon(lstart - 1.6 * k - iconS, midY - iconS * 0.55, iconS, acc.ink) + "</g>";
-    // right: the credit on three lines, as large as the side allows, keeping
-    // one more module of white from its mark than the band does:
-    // "by" / THE LEARNING MACHINE / CEO Dr. Erika Roldán. The brand line is
-    // the same in every language: it is fitted on its measured width (13.06 em
-    // in Manrope 800 tracked 0.06 em, read from a printed sheet; 0.6 em less
-    // at 0.03 em), the other two on runWidth's estimate.
+    // right: the credit on three lines, keeping white space from the QR and
+    // from the bottom-right mark. Fixed strings use their measured Manrope
+    // advances (12.46 em at 800 tracked 0.03 em; 2.25 em for CEO; 9.45 em for
+    // the full name at 700), the translated preposition runWidth's estimate.
     const TLM_EM = 12.46;
+    const CEO_EM = 2.25;
+    const NAME_EM = 9.45;
     const sz = 3.4 * k;
+    const by0 = [{ text: opts.by, size: sz * 0.9, weight: 500, fill: MUTED }];
+    const f = Math.min(1, (sideW - markSide / 6) / Math.max(runsWidth(by0), TLM_EM * sz));
+    const ceoSz = sz * 0.86 * f;
+    const nameGap = 0.22;
+    const nameRoom = sideW + markSide / 30 - CEO_EM * ceoSz;
+    const nameSz = Math.min(sz * 1.4 * f, Math.max(sz * f, nameRoom / (nameGap + NAME_EM)));
     const lines = [
-      [{ text: opts.by, size: sz * 0.9, weight: 500, fill: MUTED }],
-      [{ text: "THE LEARNING MACHINE", size: sz, weight: 800, track: 0.03, fill: acc.ink }],
-      [{ text: "CEO", size: sz * 0.86, weight: 600, track: 0.08, fill: MUTED }, { text: "Dr. Erika Roldán", size: sz, weight: 700, gap: 0.3 }],
+      [{ text: opts.by, size: sz * 0.9 * f, weight: 500, fill: MUTED }],
+      [{ text: "THE LEARNING MACHINE", size: sz * f, weight: 800, track: 0.03, fill: acc.ink }],
+      [{ text: "CEO", size: ceoSz, weight: 600, track: 0.08, fill: MUTED }, { text: "Dr. Erika Roldán Roa", size: nameSz, weight: 700, gap: nameGap }],
     ];
-    const f = Math.min(1, (sideW - markSide / 6) / Math.max(runsWidth(lines[0]), TLM_EM * sz, runsWidth(lines[2])));
     const hC = 0.72 * sz * f;
+    const hN = 0.72 * nameSz;
     const gC = 1.9 * k * f;
+    const gN = 2.1 * k * f;
     const rx = cx + F / 2 + glowW / 2 + gapSide;
-    const y1 = midY - (3 * hC + 2 * gC) / 2 + hC;
+    const totalC = 2 * hC + hN + gC + gN;
+    const ys = [midY - totalC / 2 + hC, midY - totalC / 2 + 2 * hC + gC, midY + totalC / 2];
     lines.forEach((ln, i) => {
-      out += textLine("kit-credit", rx, y1 + i * (gC + hC), "start", ln.map((x) => Object.assign({}, x, { size: x.size * f })));
+      out += textLine("kit-credit", rx, ys[i], "start", ln);
     });
     return out;
   }
