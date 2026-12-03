@@ -11,6 +11,8 @@
   var CTX = 'fc-contest';
   var QUEUE = 'fc-contest-queue';
   var PENDING = 'fc-defi-pending';
+  var LABELS = { sq20: 'Grand damier 20 × 20', tri10: 'Grand triangle', sq: 'Damier 9 × 9', hex: "Nid d'abeilles", tri: 'Champ de triangles' };
+  var isTest = new URLSearchParams(window.location.search).get('test') === '1';
 
   var W = F.pick().workshop;
   var key = F.key(true);
@@ -262,6 +264,22 @@
       stats.textContent = over ? '' : 'Personne encore : ouvrez le classement !';
     }
 
+    // the other boards' records of the day (phones at the tables, the score page)
+    var oth = $('others');
+    oth.textContent = '';
+    Object.keys(LABELS).forEach(function (bd) {
+      var best = all.filter(function (r) { return r.board === bd; }).sort(function (a, b) { return (Number(b.area) - Number(a.area)) || cmpAt(a.at, b.at); })[0];
+      if (!best) return;
+      if (oth.childNodes.length) oth.appendChild(document.createTextNode(' · '));
+      oth.appendChild(document.createTextNode(LABELS[bd] + ' : '));
+      var ob = document.createElement('b');
+      ob.textContent = cases(Number(best.area));
+      oth.appendChild(ob);
+      oth.appendChild(document.createTextNode(' (' + String(best.name || '·') + ')'));
+    });
+    oth.hidden = !oth.childNodes.length;
+    $('join').hidden = over || !key;
+
     var c = over ? null : ctx(), meKey = c ? norm(c.name) : null;
     var ol = $('top');
     ol.textContent = '';
@@ -332,6 +350,32 @@
     }
     render();
   }
+
+  // The phones' sign-up, as a QR on the panel (and so on the stand's TV).
+  var lastQr = 0;
+  function drawQr() {
+    var box = $('qr');
+    if (!key || typeof window.qrcode !== 'function') return;
+    var sw = (document.querySelector('.side') || box).clientWidth || 300;
+    var avail = Math.round(Math.max(120, Math.min(210, sw * 0.5, window.innerHeight * 0.27)));
+    if (Math.abs(avail - lastQr) < 4 && box.firstChild) return;
+    lastQr = avail;
+    try {
+      // whole pixels per module and a white margin of four modules, so that phones read it on the iPad and on the TV
+      var qr = window.qrcode(0, 'M');
+      qr.addData(new URL((isTest ? 'jouer.html?test=1' : 'jouer.html') + '#k=' + key, location.href).href);
+      qr.make();
+      var n = qr.getModuleCount(), cell = Math.max(2, Math.floor(avail / (n + 8)));
+      var img = document.createElement('img');
+      img.alt = 'Code QR pour vous inscrire sur votre téléphone';
+      img.width = img.height = cell * (n + 8);
+      img.src = qr.createDataURL(cell, cell * 4);
+      box.textContent = '';
+      box.appendChild(img);
+    } catch (e) {}
+  }
+  drawQr();
+  window.addEventListener('resize', drawQr);
 
   lab.addEventListener('load', onLabLoad);
   window.addEventListener('storage', function (e) { if (e.key === QUEUE || e.key === null) absorb(); });

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="darkreader-lock">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1117">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Fence Challenge · Défi du jour</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts/manrope.css?v=20261203a">
+<style>
+:root { --bg: #0d1117; --text: #e9f7ff; --cyan: #7ff2ff; --gold: #ffd24a; --muted: #9bb0c1; --green: #6dff7a; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); }
+body {
+  min-height: 100vh;
+  color: var(--text);
+  font-family: Manrope, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(ellipse at 50% -10%, #1a2633 0, var(--bg) 60%);
+  padding: 22px 18px 28px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.kicker { margin: 0; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan); font-size: 14px; }
+h1 { margin: 0; font-weight: 800; color: var(--gold); font-size: 28px; line-height: 1.15; }
+p { margin: 0; line-height: 1.4; font-size: 17px; }
+section, form { display: grid; gap: 12px; }
+.fine { font-size: 15px; color: var(--muted); }
+label { font-weight: 700; font-size: 17px; }
+input { font: inherit; font-size: 20px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--cyan); background: #121a24; color: var(--text); min-height: 52px; width: 100%; }
+button, .btn { display: flex; align-items: center; justify-content: center; font: inherit; font-weight: 800; font-size: 19px; border: 0; border-radius: 16px; cursor: pointer; min-height: 56px; padding: 12px 16px; text-decoration: none; text-align: center; }
+#go { background: var(--gold); color: var(--bg); }
+#go:disabled { opacity: 0.5; cursor: default; }
+.btn.lab { background: #121a24; color: var(--text); border: 2px solid var(--cyan); }
+.btn.hand { background: transparent; color: var(--text); border: 1px solid rgba(155, 176, 193, 0.5); font-size: 16px; min-height: 52px; }
+.who { font-weight: 800; color: var(--green); }
+.change { background: transparent; color: var(--muted); border: 1px solid rgba(155, 176, 193, 0.4); min-height: 44px; font-size: 15px; font-weight: 700; }
+.status { min-height: 1.2em; color: var(--gold); font-weight: 700; }
+.credit { font-weight: 800; font-size: 15px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<p class="kicker">Fence Challenge · défi du jour</p>
+<h1>Le Défi de la Clôture</h1>
+<section id="step1">
+  <form id="form" autocomplete="off">
+    <p>Inscrivez-vous une fois : ensuite, chaque clôture que la caméra de votre téléphone lit sur un plateau du stand compte pour le classement du jour.</p>
+    <p class="fine">Votre prénom ou un pseudo s'affiche sur l'écran du stand, pour le classement d'aujourd'hui.</p>
+    <label for="who">Prénom ou pseudo</label>
+    <input id="who" name="who" type="text" maxlength="20" autocapitalize="words" spellcheck="false" required>
+    <button id="go" type="submit">C'est parti</button>
+  </form>
+</section>
+<section id="step2" hidden>
+  <p>C'est parti, <span class="who" id="name"></span> ! Choisissez votre plateau et montrez-le à la caméra : chaque clôture fermée s'envoie toute seule.</p>
+  <a class="btn lab" id="b-hex6" href="../hex-lab/index.html#camera">Grand hexagone</a>
+  <a class="btn lab" id="b-sq20" href="../square-lab/index.html#camera">Grand damier 20 × 20</a>
+  <a class="btn hand" id="b-hand" href="index.html">Damier 9 × 9, triangles : inscrire l'aire à la main</a>
+  <p class="fine">Le petit QR imprimé sur le grand hexagone et sur le grand damier ouvre aussi la caméra : vos clôtures y comptent de la même façon.</p>
+  <button class="change" id="change" type="button">Ce n'est pas moi : changer de nom</button>
+</section>
+<p class="status" id="status" role="status"></p>
+<p class="credit">Fence Challenge · Dr. Erika Roldán Roa</p>
+<script src="config.js?v=20261203a"></script>
+<script src="jouer.js?v=20261203a"></script>
+</body>
+</html>
