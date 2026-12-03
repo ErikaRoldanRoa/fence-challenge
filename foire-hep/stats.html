@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="darkreader-lock">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1117">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Fence Challenge · Les visiteurs du jour</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts/manrope.css?v=20261203a">
+<style>
+:root { --bg: #0d1117; --text: #e9f7ff; --cyan: #7ff2ff; --gold: #ffd24a; --muted: #9bb0c1; --green: #6dff7a; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body {
+  color: var(--text);
+  font-family: Manrope, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(ellipse at 50% -20%, #1a2633 0, var(--bg) 65%);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  padding: clamp(12px, 2.4vh, 30px) clamp(14px, 2.6vw, 44px);
+  gap: clamp(8px, 1.6vh, 20px);
+}
+header { display: grid; gap: 4px; }
+.kicker { margin: 0; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan); font-size: clamp(12px, 1.4vw, 22px); text-shadow: 0 0 16px rgba(127, 242, 255, 0.45); }
+h1 { margin: 0; font-weight: 800; color: var(--gold); font-size: clamp(22px, 3.3vw, 54px); line-height: 1.08; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(12px, 2.4vw, 40px); min-height: 0; }
+.col { display: flex; flex-direction: column; gap: clamp(6px, 1.3vh, 16px); min-height: 0; overflow: hidden; }
+.hero { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.num { font-weight: 800; color: var(--gold); font-size: clamp(54px, 8.5vw, 150px); line-height: 0.9; text-shadow: 0 0 26px rgba(255, 210, 74, 0.45); }
+.nlbl { font-weight: 800; font-size: clamp(18px, 2.3vw, 38px); }
+.roles { margin: 0; color: var(--muted); font-size: clamp(13px, 1.35vw, 22px); line-height: 1.3; }
+h2 { margin: 0; font-size: clamp(14px, 1.45vw, 24px); font-weight: 800; color: var(--cyan); letter-spacing: 0.04em; text-transform: uppercase; }
+ul.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(5px, 1vh, 12px); }
+ul.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; }
+ul.bars .t { font-weight: 700; font-size: clamp(14px, 1.45vw, 24px); line-height: 1.2; }
+ul.bars .v { font-weight: 800; color: var(--gold); font-size: clamp(16px, 1.75vw, 30px); }
+ul.bars .b { grid-column: 1 / -1; height: clamp(6px, 0.9vh, 12px); border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+ul.bars .b i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--green)); }
+.duo { display: grid; gap: 4px; }
+.duo p, .fence { margin: 0; font-size: clamp(14px, 1.4vw, 23px); line-height: 1.3; }
+.duo b, .fence b { color: var(--gold); }
+.fence { color: var(--muted); }
+.ask { margin-top: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px; border-radius: 18px; border: 2px solid rgba(255, 210, 74, 0.55); background: rgba(255, 255, 255, 0.04); }
+.ask img { display: block; border-radius: 8px; image-rendering: pixelated; }
+.ask p { margin: 0; font-size: clamp(14px, 1.45vw, 24px); line-height: 1.3; }
+.ask p b { display: block; color: var(--gold); font-size: 1.15em; }
+.wait { margin: 0; color: var(--muted); font-size: clamp(14px, 1.45vw, 24px); }
+footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: clamp(12px, 1.2vw, 19px); color: var(--muted); }
+footer .credit { font-weight: 800; color: var(--text); }
+@media (max-width: 700px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-auto-rows: min-content; align-content: start; overflow: hidden; }
+  .ask { margin-top: 0; }
+}
+</style>
+</head>
+<body>
+<header>
+  <p class="kicker" id="kicker">Fence Challenge · Foire aux maths</p>
+  <h1 id="title">Ce que disent les visiteurs aujourd'hui</h1>
+</header>
+<main>
+  <section class="col">
+    <div class="hero"><span class="num" id="n">–</span><span class="nlbl" id="nLbl">avis donnés</span></div>
+    <p class="roles" id="roles"></p>
+    <p class="wait" id="wait" hidden>Les premiers avis arrivent : à vous !</p>
+    <h2 id="adjH">Les mots les plus choisis</h2>
+    <ul class="bars" id="adj"></ul>
+  </section>
+  <section class="col">
+    <h2 id="stmH">D'accord avec…</h2>
+    <ul class="bars" id="stm"></ul>
+    <div class="duo"><p id="und"></p><p id="int"></p></div>
+    <p class="fence" id="fence" hidden></p>
+    <aside class="ask" id="ask">
+      <div id="qr"></div>
+      <p><b>Votre avis compte</b>Scannez le code : quelques questions pour nous dire ce que vous en avez pensé.</p>
+    </aside>
+  </section>
+</main>
+<footer><span id="upd"></span><span class="credit">Fence Challenge · Dr. Erika Roldán Roa</span></footer>
+<script src="../vendor/qrcode-generator/qrcode.js"></script>
+<script src="config.js?v=20261203a"></script>
+<script src="stats.js?v=20261203a"></script>
+</body>
+</html>

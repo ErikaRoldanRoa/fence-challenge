@@ -1,0 +1,66 @@
+{
+ "updated": "12:44",
+ "n": 11,
+ "roles": [
+  [
+   "étudiant·es HEP",
+   8
+  ],
+  [
+   "enseignant·es et formateur·trices",
+   3
+  ]
+ ],
+ "adjectives": [
+  [
+   "Amusant",
+   100
+  ],
+  [
+   "Captivant",
+   55
+  ],
+  [
+   "Stimulant",
+   55
+  ],
+  [
+   "Agréable",
+   36
+  ],
+  [
+   "Intéressant",
+   27
+  ]
+ ],
+ "statements": [
+  [
+   "Le temps a filé.",
+   100
+  ],
+  [
+   "J'aimerais réaliser plus d'activités comme celle-ci.",
+   100
+  ],
+  [
+   "Le contenu était exigeant pour moi.",
+   64
+  ],
+  [
+   "Le contenu était pertinent par rapport à ma vie quotidienne.",
+   55
+  ],
+  [
+   "L'activité ressemble à ce qu'on fait tous les jours en classe.",
+   27
+  ]
+ ],
+ "understood": {
+  "full": 64,
+  "partly": 27
+ },
+ "interest": {
+  "all": 100,
+  "very": 45
+ }
+}
