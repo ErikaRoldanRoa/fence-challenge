@@ -136,6 +136,7 @@
     <p class="note"><a href="../">Retour au Fence Challenge</a></p>
   </section>
 </main>
+<script src="../stand/ticket.js?v=20261203c"></script>
 <script>
 (function () {
   'use strict';
@@ -189,6 +190,40 @@
   var WORDS = ADULT_STAND ? STAND_WORDS : (CONTEST ? CONTEST_WORDS : {});
   if (WORDS.title) document.title = WORDS.title;
   Object.keys(WORDS).forEach(function (k) { var el = document.getElementById(k); if (el) el.textContent = WORDS[k]; });
+  var baseSub0 = document.getElementById('w-sub0').textContent;
+  var LINKED_LINE = {
+    fr: 'Une minute. Tes réponses sont reliées à tes parties par un code, jamais à ton nom.',
+    fr_vous: 'Une minute. Vos réponses sont reliées à vos parties par un code, jamais à votre nom.',
+    de: 'Eine Minute. Deine Antworten werden über einen Code mit deinen Partien verknüpft, nie mit deinem Namen.',
+    en: 'One minute. Your answers are linked to your games by a code, never to your name.'
+  };
+  var LINKED_SUB0 = {
+    fr: {
+      atelier: "Cinq petites questions sur l'atelier du Fence Challenge. " + LINKED_LINE.fr,
+      concours: 'Cinq petites questions sur le concours du Fence Challenge. ' + LINKED_LINE.fr,
+      stand: 'Cinq petites questions sur le stand du Fence Challenge. ' + LINKED_LINE.fr_vous
+    },
+    de: {
+      atelier: 'Fünf kurze Fragen zum Fence-Challenge-Workshop. ' + LINKED_LINE.de,
+      concours: 'Fünf kurze Fragen zum Fence-Challenge-Wettbewerb. ' + LINKED_LINE.de,
+      stand: 'Fünf kurze Fragen zum Fence-Challenge-Stand. ' + LINKED_LINE.de
+    },
+    en: {
+      atelier: 'Five short questions about the Fence Challenge workshop. ' + LINKED_LINE.en,
+      concours: 'Five short questions about the Fence Challenge contest. ' + LINKED_LINE.en,
+      stand: 'Five short questions about the Fence Challenge stand. ' + LINKED_LINE.en
+    }
+  };
+  var reqLang = (params.get('lang') || '').toLowerCase();
+  var subLang = (reqLang === 'de' || reqLang === 'en') ? reqLang : 'fr';
+  var visitKind = ADULT_STAND ? 'stand' : (CONTEST ? 'concours' : 'atelier');
+  var ticket = null;
+  function syncTicket() {
+    ticket = window.FenceTicket ? window.FenceTicket.read(localStorage, Date.now()) : null;
+    document.getElementById('w-sub0').textContent = ticket ? LINKED_SUB0[subLang][visitKind] : baseSub0;
+    return ticket;
+  }
+  syncTicket();
   var STMTS = [['time_flew', 'Le temps a filé.'],
                ['relevant', WORDS.relevant || 'Le contenu de cet atelier était pertinent par rapport à ma vie quotidienne.'],
                ['like_class', WORDS.like_class || "L'activité d'aujourd'hui ressemble à ce qu'on fait tous les jours en classe."],
@@ -292,9 +327,12 @@
     var answers = { adjectives: state.adjectives.slice(), understood: state.understood, feeling: state.feeling, likert: likert };
     if (ADULT_STAND) answers.role = state.role;
     else answers.age = state.age;
-    return { action: 'submitSurvey', instrument: INSTRUMENT, event: EVENT, mode: 'online', lang: 'fr', origin: location.origin,
+    var out = { action: 'submitSurvey', instrument: INSTRUMENT, event: EVENT, mode: 'online', lang: 'fr', origin: location.origin,
              client_id: state.client_id, hp: document.getElementById('hp').value,
              answers: answers };
+    var tk = syncTicket();
+    if (tk && typeof tk.device === 'string' && tk.device) out.visitor = tk.device;
+    return out;
   }
   function readQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (e) { return []; } }
   function writeQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {} }
@@ -331,7 +369,7 @@
     setTimeout(function () { document.getElementById('pending').style.display = readQueue().length ? 'block' : 'none'; sendBtn.disabled = false; }, 4000);
   });
   document.getElementById('again').addEventListener('click', function () {
-    fresh(); paintAdj();
+    fresh(); paintAdj(); syncTicket();
     Array.prototype.forEach.call(document.querySelectorAll('.opt'), function (b) { b.setAttribute('aria-pressed', 'false'); b.disabled = false; b.style.opacity = ''; });
     document.getElementById('pending').style.display = 'none';
     show(0);

@@ -13,6 +13,7 @@
   // corner marks, and the classic kit (corner ids 50 to 53).
   const PAPER_BOARDS = new Set(["sq20", "sq20-classic"]);
   const CAMERA_BOARD = "sq20";
+  window.FC_CAMERA_BOARD = CAMERA_BOARD;
 
   // One column below this width; must match the media query in styles.css.
   const COMPACT_LAYOUT_QUERY = "(max-width: 1180px)";

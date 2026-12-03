@@ -9,10 +9,19 @@ the trophy (only for a record that leads; its tap, its badge), the end of the co
 the phone goes on as free play: every new closed fence is sent, no trophy, the badge and the pages say so; an older server's « closed »
 is still understood), the three languages, the hub and the big boards.
 """
-import json, os, sys, time
+import atexit, functools, http.server, json, os, pathlib, sys, threading, time
 from playwright.sync_api import sync_playwright
 
-BASE = sys.argv[1].rstrip("/") + "/"
+if len(sys.argv) > 1:
+    BASE = sys.argv[1].rstrip("/") + "/"
+else:
+    class _Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    _srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(pathlib.Path(__file__).resolve().parent.parent)))
+    threading.Thread(target=_srv.serve_forever, daemon=True).start()
+    atexit.register(lambda: (_srv.shutdown(), _srv.server_close()))
+    BASE = f"http://127.0.0.1:{_srv.server_address[1]}/"
 OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp/contest-check"
 os.makedirs(OUT, exist_ok=True)
 failures, count = [], 0
@@ -32,7 +41,7 @@ def check(cond, msg):
         failures.append(msg)
 
 
-TICKET = {"api": API, "workshop": "cigales-2026", "token": "tok", "device": "dev-contest0001", "name": "Testeuse", "team": "f", "group": "cigales", "back": "/cigales/"}
+TICKET = {"api": API, "workshop": "cigales-2026", "token": "tok", "device": "dev-contest0001", "name": "Testeuse", "team": "f", "group": "cigales", "closes": "2026-10-22T19:30:00+02:00", "freePlay": True, "back": "/cigales/"}
 
 
 def phone(browser, lang="fr", reduced=False, now=None, ticket=None):
@@ -172,7 +181,7 @@ with sync_playwright() as p:
         check(pg.locator("#who button:not([disabled])").count() >= (1 if "cirm" in path else 3) and not pg.is_disabled("#pseudo"), f"{who} lets the phone go on playing")
     pg.goto(BASE + "cigales/index.html", wait_until="networkidle")
     check(pg.evaluate("getComputedStyle(document.getElementById('teams')).pointerEvents") == "none", "the teams stay closed")
-    # a phone that comes to the contest page for the first time after the end: its pseudonym opens the game as before (a fresh phone, so no ticket is put back on each page)
+    # legacy cigales/index.html ticket (neither closes nor created) is dropped on the lab; a freePlay ticket with closes wears the free-play badge after closes
     ctx2 = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="fr-FR", service_workers=SW)
     ctx2.route("https://script.google.com/**", lambda route: route.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=json.dumps({"status": "ok", "teams": {}})))
     pg2 = ctx2.new_page()
@@ -181,11 +190,16 @@ with sync_playwright() as p:
     pg2.fill("#pseudo", "Libre")
     with pg2.expect_navigation():
         pg2.locator("#who button:not([disabled])").first.click()
-    tk = pg2.evaluate("JSON.parse(localStorage.getItem('fc-contest') || 'null')")
-    check(tk and tk["name"] == "Libre" and tk["workshop"] == "cigales-2026" and "index.html" in pg2.url, f"a new pseudonym after the end opens the game as before: {pg2.url} {tk and tk['name']}")
-    pg2.wait_for_function("window.FenceContest && typeof FenceContest.note === 'function'")
-    check("jeu libre" in pg2.inner_text(".fc-contest"), f"and the game wears the free-play badge: {pg2.inner_text('.fc-contest')!r}")
+    pg2.wait_for_load_state("domcontentloaded")
+    tk_legacy = pg2.evaluate("JSON.parse(localStorage.getItem('fc-contest') || 'null')")
+    check(tk_legacy is None and pg2.locator(".fc-contest").count() == 0, f"a legacy ticket without closes or created is dropped on the lab: {tk_legacy}")
     ctx2.close()
+
+    ctx3, pg3, _, _, _ = phone(browser, "fr", now="2026-10-22T19:31:00+02:00", ticket=dict(TICKET, name="Libre"))
+    lab(pg3)
+    tk = pg3.evaluate("JSON.parse(localStorage.getItem('fc-contest') || 'null')")
+    check(tk and tk["name"] == "Libre" and tk["workshop"] == "cigales-2026" and "jeu libre" in pg3.inner_text(".fc-contest"), f"a freePlay ticket with closes after 19:30 wears the free-play badge: {pg3.inner_text('.fc-contest')!r}")
+    ctx3.close()
     pg.goto(BASE + "cigales/ecran.html", wait_until="networkidle")
     pg.wait_for_timeout(500)
     check("terminé" in pg.inner_text("#opens") and pg.evaluate("document.body.classList.contains('over') && document.body.classList.contains('ranking')"), f"the screen keeps the final rankings: {pg.inner_text('#opens')!r}")
@@ -205,7 +219,7 @@ with sync_playwright() as p:
     pg.wait_for_selector(".fc-trophy", timeout=8000)
     check(pg.locator("canvas.fc-confetti").count() == 0, "a phone that asks for less motion gets no confetti, only the words")
     ctx.close()
-    for lang, want_first, want_rec, want_cup in (("en", "First fence!", "New record!", "Best of the contest"), ("de", "Erster Zaun!", "Neuer Rekord!", "Bestwert des Wettbewerbs")):
+    for lang, want_first, want_rec, want_cup in (("en", "First fence!", "New record!", "Best of the contest"), ("de", "Erster Zaun!", "Neuer Rekord!", "Bestwert des Wettbewerbs"), ("es", "¡Primera valla!", "¡Nuevo récord!", "Mejor del concurso")):
         ctx, pg, posts, answer, errors = phone(browser, lang)
         answer["fn"] = lambda b: {"status": "ok", "board": b["board"], "best": b["area"], "record": True, "top": b["area"] + 4, "leader": False}
         lab(pg)
