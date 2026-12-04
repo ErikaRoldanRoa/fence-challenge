@@ -832,30 +832,4 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startCams);
   else startCams();
   document.addEventListener("fc-langchange", () => Object.keys(cams).forEach(camLabel));
-
-  // The fixed credit (wide screens) steps aside while it would sit on the
-  // cards or the panel below them, and comes back over empty page.
-  (function tuckCredit() {
-    const credit = document.querySelector(".floatCredit");
-    if (!credit) return;
-    const blocks = () => document.querySelectorAll("article.pCard, #refChips, #refPanel");
-    let queued = false;
-    function check() {
-      queued = false;
-      if (getComputedStyle(credit).position !== "fixed") { credit.classList.remove("tucked"); return; }
-      const c = credit.getBoundingClientRect();
-      let hit = false;
-      blocks().forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.width && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top) hit = true;
-      });
-      credit.classList.toggle("tucked", hit);
-    }
-    const soon = () => { if (!queued) { queued = true; window.requestAnimationFrame(check); } };
-    window.addEventListener("scroll", soon, { passive: true });
-    window.addEventListener("resize", soon);
-    document.addEventListener("fc-langchange", soon);
-    if (typeof ResizeObserver === "function") new ResizeObserver(soon).observe(document.querySelector("main") || document.body);
-    soon();
-  })();
 })();

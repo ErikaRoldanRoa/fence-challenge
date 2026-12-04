@@ -9,6 +9,7 @@
   var NB = " ";
 
   Object.assign(DICT.fr, {
+    "hx.allLabs": "Tous les labos",
     "hx.pageTitle": "Défi 3 · 7 tétrahexes · Fence Challenge",
     "hx.h1": "Défi 3 · 7 tétrahexes",
     "hx.cameraOpen": "Ouvrir la caméra sur le plateau",
@@ -70,6 +71,7 @@
   });
 
   Object.assign(DICT.de, {
+    "hx.allLabs": "Alle Labore",
     "hx.pageTitle": "Rätsel 3 · 7 Tetrahexe · Fence Challenge",
     "hx.h1": "Rätsel 3 · 7 Tetrahexe",
     "hx.cameraOpen": "Kamera auf dem Spielfeld öffnen",
@@ -131,6 +133,7 @@
   });
 
   Object.assign(DICT.en, {
+    "hx.allLabs": "All the labs",
     "hx.pageTitle": "Challenge 3 · 7 tetrahexes · Fence Challenge",
     "hx.h1": "Challenge 3 · 7 tetrahexes",
     "hx.cameraOpen": "Open the camera on the board",
@@ -192,6 +195,7 @@
   });
 
   DICT.es = Object.assign(DICT.es || {}, {
+    "hx.allLabs": "Todos los laboratorios",
     "hx.pageTitle": "Reto 3 · 7 tetrahexes · Fence Challenge",
     "hx.h1": "Reto 3 · 7 tetrahexes",
     "hx.cameraOpen": "Abrir la cámara sobre el tablero",

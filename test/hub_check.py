@@ -24,8 +24,26 @@ FORBIDDEN = re.compile(r"(?<![\d.])(1597|1586|1588|111|128|52|1331|25544|25872)(
 YEAR = re.compile(r"(?<![\d.])2025(?![\d])")
 BIOS = "() => [...new Set(['fr', 'de', 'en'].flatMap((l) => Object.keys(DICT[l]).filter((k) => k.startsWith('mh.bio.')).map((k) => DICT[l][k])))]"
 DOORS = ["../#sqT", "../#hexT", "../#triT"]
-CARDS = ["../square-lab/", "../hex-lab/", "../triangle-lab/",
+# The labs of the first paper are told they were opened from here (their house then leads back here).
+CARDS = ["../square-lab/?from=hub", "../hex-lab/?from=hub", "../triangle-lab/?from=hub",
          "../hexomino-lab/", "../pentomino-dp-lab/", "../limit-shape-lab/", "../cube-lab/"]
+FIRST_PAPER = [("square-lab", "sq.allLabs"), ("hex-lab", "hx.allLabs"), ("triangle-lab", "tri.allLabs")]
+# The signature (both hubs): no name line under the title; at the end of the page, its first line on one line, the name on
+# a line of its own, twice its first size (12.5 px) on a computer.
+SIG = r"""(sel) => {
+  const el = document.querySelector(sel); if (!el) return null;
+  const a = el.querySelector('a'), tlm = el.querySelector('.tlm'), ceo = el.querySelector('.ceo');
+  const tr = tlm.getBoundingClientRect(), cr = ceo.getBoundingClientRect(), ar = a.getBoundingClientRect(), hero = document.querySelector('.hero');
+  return { heroName: !!hero && (hero.textContent.includes('Rold') || !!hero.querySelector('a[href*="erikaroldan.net"]')),
+    font: parseFloat(getComputedStyle(el).fontSize), pos: getComputedStyle(el).position, name: a.textContent.trim(),
+    oneFirstLine: tlm.getClientRects().length === 1 && Math.abs((tr.top + tr.bottom) / 2 - (cr.top + cr.bottom) / 2) < 6,
+    nameOwnLine: ar.top >= Math.max(tr.bottom, cr.bottom) - 2, inside: ar.left >= 0 && ar.right <= innerWidth && tr.left >= 0 && cr.right <= innerWidth };
+}"""
+
+
+def sig_ok(s, w):
+    return bool(s) and not s["heroName"] and s["pos"] == "static" and s["name"] == "Dr. Erika Roldán Roa" and s["oneFirstLine"] \
+        and s["nameOwnLine"] and s["inside"] and s["font"] >= (24.5 if w > 600 else 15)
 QUESTION = {"en": "How much can a fence enclose?", "fr": "Combien une barrière peut-elle enclore ?",
             "de": "Wie viel kann ein Zaun einschließen?"}
 
@@ -82,6 +100,8 @@ with sync_playwright() as p:
                 check("\u2014" not in text, f"{tag}: no em dash")
                 small = pg.evaluate("""() => [...document.querySelectorAll('a, button')].filter(e => { const r = e.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5; }).map(e => e.textContent.trim().slice(0, 20))""")
                 check(not small, f"{tag}: every touch box at least 44 px {small}")
+                sig = pg.evaluate(SIG, ".signature")
+                check(sig_ok(sig, w), f"{tag}: no name under the title; the signature at the end, its name on a line of its own, twice its first size on a computer {sig}")
                 if OUT:
                     pg.screenshot(path=os.path.join(OUT, f"hub_{eng}_{w}_{lang}.png"), full_page=True)
                 # Every card opens its page with no error.
@@ -98,9 +118,9 @@ with sync_playwright() as p:
                             card.tap()
                         else: card.click()
                         want = BASE + href[3:]
-                        pg.wait_for_url(want + "**")
+                        pg.wait_for_url(want.split("?")[0] + "**")
                         pg.wait_for_load_state("networkidle")
-                        check(pg.url.split("?")[0] == want, f"{tag}: card {i} opens {href}")
+                        check(pg.url.split("?")[0] == want.split("?")[0] and ("from=hub" in pg.url) == ("from=hub" in href), f"{tag}: card {i} opens {href} ({pg.url})")
                 # Every door opens the first hub with its mission in view.
                 if lang == "en" or eng == "chromium":
                     for i, href in enumerate(DOORS):
@@ -135,9 +155,9 @@ with sync_playwright() as p:
         check(order[:4] == ["manualBtn", "fr", "de", "en"], f"{eng}: Tab starts on the manual and the language switch {order[:4]}")
         # WebKit, like Safari, leaves links out of the Tab order by default.
         if eng == "chromium":
-            want = ["../", "https://erikaroldan.net", "rowP1", "rowP2"] + DOORS + CARDS + ["stripP2", "stripP3", "stripP1", "https://erikaroldan.net"]
+            want = ["../", "rowP1", "rowP2"] + DOORS + CARDS + ["stripP2", "stripP3", "stripP1", "https://erikaroldan.net"]
             check(order[4:4 + len(want)] == want,
-                  f"{eng}: Tab then walks the first hub, the author's name, the paper doors, the warm-ups, the labs, the people and the signature, never the closed manual {order[4:4 + len(want)]}")
+                  f"{eng}: Tab then walks the first hub, the paper doors, the warm-ups, the labs, the people and the signature, never the closed manual {order[4:4 + len(want)]}")
         pg.focus("a.card >> nth=0")
         if eng == "chromium":
             pg.keyboard.press("Shift+Tab"); pg.keyboard.press("Tab")
@@ -270,7 +290,44 @@ with sync_playwright() as p:
             check(pg.locator("a.card").count() == len(CARDS) and pg.locator("a.door").count() == 3, f"{eng}: {lab} home lands on the hub")
             check(not errs, f"{eng}: {lab} and the hub without errors {errs[:3]}")
             pg.close()
+        # The labs of the first paper: opened from here, their house leads back here with the 2026 labs' bubble, in every
+        # language; opened from the missions page, a board's QR code or the stand, it leads to the missions page.
+        for lab, key in FIRST_PAPER:
+            pg = ctx.new_page(); errs = []
+            pg.on("pageerror", lambda e, errs=errs: errs.append(str(e)))
+            pg.on("console", lambda m, errs=errs: errs.append(m.text) if m.type == "error" else None)
+            pg.goto(BASE + lab + "/?from=hub", wait_until="networkidle")
+            HOUSE = "(() => { const a = document.querySelector('a[data-i18n-title=\"%s\"]'); return a && [a.href, a.getAttribute('aria-label'), a.getAttribute('data-lab-tip') || a.getAttribute('title')]; })()" % key
+            got, words = pg.evaluate(HOUSE), pg.evaluate(f"i18n.t('{key}')")
+            check(got == [HUB, words, words] and words == "All the labs", f"{eng}: {lab} opened from the hub: its house leads back to the hub and says so {got}")
+            pg.click('[data-lang-btn="fr"]'); pg.wait_for_timeout(300)
+            got = pg.evaluate(HOUSE)
+            check(got and got[1] == "Tous les labos", f"{eng}: {lab} in French: the house still says where it leads {got}")
+            pg.click('[data-lang-btn="en"]'); pg.wait_for_timeout(200)
+            house = pg.locator(f'a[data-i18n-title="{key}"]')
+            if house.count():
+                house.first.click()
+                pg.wait_for_url("**/hub/")
+                pg.wait_for_load_state("networkidle")
+                check(pg.locator("a.card").count() == len(CARDS), f"{eng}: {lab}: its house lands on the hub")
+            else:
+                check(False, f"{eng}: {lab}: its house lands on the hub (no house leads there)")
+            pg.goto(BASE + lab + "/", wait_until="networkidle")
+            got = pg.evaluate("(() => { const a = document.querySelector('a[data-i18n-title=\"common.home\"]'); return a && [a.href, a.getAttribute('aria-label')]; })()")
+            check(got == [BASE + "index.html", pg.evaluate("i18n.t('common.home')")], f"{eng}: {lab} opened elsewhere: its house leads to the missions page, as before {got}")
+            check(not errs, f"{eng}: {lab} without errors {errs[:3]}")
+            pg.close()
         ctx.close()
+        # The missions page: no name line under the title; its signature at the end, as here.
+        for (w, h, touch) in VIEWS:
+            ctx = b.new_context(viewport={"width": w, "height": h}, has_touch=touch, device_scale_factor=2 if touch else 1)
+            ctx.add_init_script("try{localStorage.setItem('fc-lang','fr')}catch(e){}")
+            pg = ctx.new_page()
+            pg.goto(BASE, wait_until="networkidle")
+            pg.wait_for_timeout(600)
+            sig = pg.evaluate(SIG, ".floatCredit")
+            check(sig_ok(sig, w), f"{eng} {w}x{h}: the missions page: no name under the title; the signature at the end, its name on a line of its own, twice its first size on a computer {sig}")
+            ctx.close()
         b.close()
 
 for f in fails: print("FAIL", f)

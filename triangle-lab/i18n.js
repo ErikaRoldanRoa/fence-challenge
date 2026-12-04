@@ -9,6 +9,7 @@
   var NB = "\u202F";
 
   Object.assign(DICT.fr, {
+    "tri.allLabs": "Tous les labos",
     "tri.pageTitle": "Défi 4 · 12 hexiamants · Fence Challenge",
     "tri.h1": "Défi 4 · 12 hexiamants",
     "tri.cameraOpen": "Ouvrir la caméra sur le plateau",
@@ -71,6 +72,7 @@
   });
 
   Object.assign(DICT.de, {
+    "tri.allLabs": "Alle Labore",
     "tri.pageTitle": "Rätsel 4 · 12 Hexiamonds · Fence Challenge",
     "tri.h1": "Rätsel 4 · 12 Hexiamonds",
     "tri.cameraOpen": "Kamera auf dem Spielfeld öffnen",
@@ -133,6 +135,7 @@
   });
 
   Object.assign(DICT.en, {
+    "tri.allLabs": "All the labs",
     "tri.pageTitle": "Challenge 4 · 12 hexiamonds · Fence Challenge",
     "tri.h1": "Challenge 4 · 12 hexiamonds",
     "tri.cameraOpen": "Open the camera on the board",
@@ -195,6 +198,7 @@
   });
 
   DICT.es = Object.assign(DICT.es || {}, {
+    "tri.allLabs": "Todos los laboratorios",
     "tri.pageTitle": "Reto 4 · 12 hexiamantes · Fence Challenge",
     "tri.h1": "Reto 4 · 12 hexiamantes",
     "tri.cameraOpen": "Abrir la cámara sobre el tablero",

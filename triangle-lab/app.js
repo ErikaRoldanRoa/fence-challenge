@@ -2361,3 +2361,19 @@ function cross(a, b, c) {
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
+
+// Opened from the hub of all the labs (?from=hub), the house leads back there, with that hub's bubble; opened from the
+// missions page, a board's QR code or the stand, it keeps leading to the missions page, where an event's visitors stay.
+(function () {
+  "use strict";
+  if (!/[?&]from=hub(?:&|$)/.test(window.location.search)) return;
+  var home = document.querySelector('a[href="../index.html"][data-i18n-title="common.home"]');
+  if (!home) return;
+  home.setAttribute("href", "../hub/");
+  home.setAttribute("data-i18n-title", "tri.allLabs");
+  home.setAttribute("data-i18n-aria-label", "tri.allLabs");
+  if (window.i18n) {
+    home.setAttribute("aria-label", window.i18n.t("tri.allLabs"));
+    home.setAttribute("title", window.i18n.t("tri.allLabs"));
+  }
+})();

@@ -7,6 +7,7 @@
   var NB = " ";
 
   var fr = {
+    "sq.allLabs": "Tous les labos",
     "sq.docTitle": "Défi 2 · 12 pentominos · Fence Challenge",
     "sq.title": "Défi 2 · 12 pentominos",
     "sq.brand.line": "Défi des barrières · LRMR25\nDr. Erika Roldán Roa",
@@ -73,6 +74,7 @@
   };
 
   var de = {
+    "sq.allLabs": "Alle Labore",
     "sq.docTitle": "Rätsel 2 · 12 Pentominos · Fence Challenge",
     "sq.title": "Rätsel 2 · 12 Pentominos",
     "sq.brand.line": "Zaun-Challenge · LRMR25\nDr. Erika Roldán Roa",
@@ -139,6 +141,7 @@
   };
 
   var en = {
+    "sq.allLabs": "All the labs",
     "sq.docTitle": "Challenge 2 · 12 pentominoes · Fence Challenge",
     "sq.title": "Challenge 2 · 12 pentominoes",
     "sq.brand.line": "Fence Challenge · LRMR25\nDr. Erika Roldán Roa",
@@ -205,6 +208,7 @@
   };
 
   var es = {
+    "sq.allLabs": "Todos los laboratorios",
     "sq.docTitle": "Reto 2 · 12 pentominós · Fence Challenge",
     "sq.title": "Reto 2 · 12 pentominós",
     "sq.brand.line": "Fence Challenge · LRMR25\nDr. Erika Roldán Roa",

@@ -10,7 +10,7 @@
     <link rel="preload" as="script" href="lattice-square.js" />
     <link rel="preload" as="script" href="lattice-hex.js" />
     <link rel="preload" as="script" href="lattice-triangular.js" />
-    <link rel="preload" as="script" href="hub.js?v=20261203d" />
+    <link rel="preload" as="script" href="hub.js?v=20261204a" />
     <link rel="preload" as="script" href="play-ui.js" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'" />
@@ -264,17 +264,12 @@
       .refPanel .pubMore{margin-top:10px;font-size:13px;color:var(--muted2);}
       .vocabPanel{color:var(--muted);font-size:13px;line-height:1.55;min-height:30px;}
 
-      .floatCredit{position:fixed;bottom:14px;left:16px;z-index:500;padding:8px 14px;border-radius:999px;background:rgba(7,6,10,0.78);backdrop-filter:blur(10px);border:1px solid rgba(255,59,212,0.22);font-size:12.5px;color:var(--muted);letter-spacing:0.03em;}
-      .floatCredit a{color:var(--text);text-decoration:none;font-weight:800;}
-      .floatCredit .ceo{color:var(--muted2);font-weight:600;letter-spacing:0.08em;text-transform:uppercase;font-size:10.5px;}
-      .floatCredit .tlm{color:var(--pink);font-weight:900;letter-spacing:0.11em;}
-      /* Occlusion-safe: the pill ignores pointer events (taps pass through to
-         the page); only its link stays clickable. On narrow screens it drops
-         out of the fixed corner and flows at the end of the content. */
-      .floatCredit{pointer-events:none;transition:opacity .2s ease,visibility .2s;}
-      .floatCredit.tucked{opacity:0;visibility:hidden;}
-      .floatCredit a{pointer-events:auto;}
-      @media(max-width:990px){.floatCredit{position:static;margin:24px auto 0;display:block;width:fit-content;}}
+      /* The signature at the end of the page, as on the hub of the labs: twice its first size, the name on a line of its
+         own; on a phone, the largest size at which its first line still fits. It covers nothing, so it never steps aside. */
+      .floatCredit{margin:32px auto 8px;width:fit-content;max-width:calc(100% - 32px);text-align:center;font-size:clamp(15px,4.4vw,25px);line-height:1.3;color:var(--muted);letter-spacing:0.03em;}
+      .floatCredit a{display:flex;justify-content:center;align-items:center;width:fit-content;min-height:44px;margin:0 auto;color:var(--text);text-decoration:none;font-weight:800;white-space:nowrap;}
+      .floatCredit .ceo{color:var(--muted2);font-weight:600;letter-spacing:0.08em;text-transform:uppercase;font-size:0.84em;}
+      .floatCredit .tlm{color:var(--pink);font-weight:900;letter-spacing:0.11em;white-space:nowrap;}
       /* Language switch: fixed top-right, three equal chips. */
       .langSel{position:fixed;top:14px;right:16px;z-index:600;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(7,6,10,0.80);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.12);}
       .langSel button{cursor:pointer;border:none;background:transparent;color:var(--muted2);font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:0.04em;padding:5px 9px;border-radius:999px;transition:color .12s ease,background .12s ease;}
@@ -297,12 +292,6 @@
         .icon{position:relative;}
         .icon::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);}
       }
-      .hero{padding:8px 0 6px;}
-      .hero .author-credit{display:flex;align-items:center;justify-content:center;width:fit-content;min-height:44px;min-width:44px;margin:2px auto 0;padding:0 8px;color:var(--text);font-size:clamp(15px,0.85rem + 0.45vw,21px);font-weight:700;line-height:1.2;white-space:nowrap;text-decoration:none;text-underline-offset:3px;}
-      .hero .author-credit:hover,.hero .author-credit:focus-visible{text-decoration:underline;}
-      .hero .cite{margin-top:4px;}
-      .rack{margin-top:24px;}
-      @media(max-width:520px){.rack{margin-top:16px;}}
     </style>
     <script src="i18n.js"></script>
       <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -317,7 +306,6 @@
     <main>
       <header class="hero">
         <h1>Fence Challenge</h1>
-        <a class="author-credit" href="https://erikaroldan.net" target="_blank" rel="noopener">Dr. Erika Roldán Roa</a>
         <a class="cite" href="https://doi.org/10.1515/dmvm-2025-0056" target="_blank" rel="noopener"
            data-i18n-data-tip="hub.citeTip" data-tip="Langlois-Rémillard, Müßig, Roldán. Maximale Zäune mit Polyformen. DMVM Mitteilungen 33(3), 187–199, 2025."
          data-i18n="hub.citeChip">♦ LRMR25 · DMVM 2025</a>
@@ -471,7 +459,7 @@
     <script src="lattice-triangular.js"></script>
     <script src="stand/ticket.js?v=20261203c"></script>
     <script src="contest.js?v=20261203c"></script>
-    <script src="hub.js?v=20261203d"></script>
+    <script src="hub.js?v=20261204a"></script>
     <script src="play-ui.js"></script>
     <script defer src="vendor/js-aruco2/cv.js"></script>
     <script defer src="vendor/js-aruco2/aruco.js"></script>
