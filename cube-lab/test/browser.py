@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Plays the cube lab like a visitor, in Chrome, on a desktop and a phone
 screen, and checks the state after every step: pieces chosen out of order,
+each shown at once in the middle of the floor (the picture is compared),
 placed (on a touch screen: shown first, then confirmed), a placed piece
 chosen again, turned, moved by the pad, the keys and a drag, put back,
 the move undone; a wall opened, its cast shown and exported, the view from
@@ -10,6 +11,7 @@ Usage: python3 cube-lab/test/browser.py OUTDIR   (from the repo root;
 needs Playwright and Google Chrome). Exit code 0 when every check holds."""
 import functools
 import http.server
+import io
 import json
 import os
 import socketserver
@@ -153,13 +155,61 @@ def run(browser, name, w, h, touch):
     pg.click(".math-pop .math-close")
     check(pg.locator(".math-pop").is_hidden(), "the close button closes it")
 
-    # 1. choose piece 5 first, out of order
+    # 1. choose piece 5 first, out of order: it shows in the scene at once, see-through, in the middle of the floor, before
+    # any pointer reaches the scene (the picture itself is compared, not only the state)
+    def scene():
+        return pg.locator("#space").screenshot()
+
+    def scene_diff(a, b):
+        from PIL import Image, ImageChops
+        A, B = Image.open(io.BytesIO(a)).convert("RGB"), Image.open(io.BytesIO(b)).convert("RGB")
+        if A.size != B.size:
+            return -1
+        w, h = A.size
+        box = (w // 4, h // 4, 3 * w // 4, 3 * h // 4)
+        return ImageChops.difference(A.crop(box), B.crop(box)).convert("L").point(lambda v: 255 if v > 24 else 0).histogram()[255]
+
+    if not touch:
+        pg.mouse.move(5, 500)
+    before = scene()
     chip(4).click()
-    check(st()["hand"] == 4, "chip 5 chosen first")
+    pg.wait_for_timeout(150)
+    s = st()
+    check(s["hand"] == 4, "chip 5 chosen first")
+    shown = s.get("shown") or {}
+    cells = shown.get("cells") or []
+    check(len(cells) == 4 and shown.get("fits") is True and s["cursor"] == [4, 0, 4] and min(c[1] for c in cells) == 0,
+          f"the chosen piece shows at once in the middle of the floor, see-through, its 4 cubes ({shown}, cursor {s['cursor']})")
+    changed = scene_diff(before, scene())
+    check(changed > 300, f"and the picture shows it: {changed} pixels of the middle of the scene changed with the chip alone")
+    if not touch:
+        f = spot([2, 0, 6], [6, 0, 2], [2, 0, 2])
+        q = at(f, "floor")
+        pg.mouse.move(q["x"], q["y"], steps=4)
+        followed = st()["cursor"]
+        pg.mouse.move(5, 500)       # straight out of the scene, over no other cell on the way
+        s = st()
+        check(followed == f and s["cursor"] == f and (s.get("shown") or {}).get("cells"),
+              f"the piece follows the mouse over the floor ({followed}) and stays shown there when the mouse leaves the scene ({s['cursor']})")
+    else:
+        # a finger on the piece in hand puts it down where it is shown, then undo takes it back to the tray
+        shown = st().get("shown") or {}
+        if shown.get("cells"):
+            top = max(shown["cells"], key=lambda c: c[1])
+            tap(at(top, "top"))
+            s = st()
+            check(len(s["pieces"]) == 1 and sorted(s["pieces"][0]["cells"]) == sorted(shown["cells"]),
+                  f"a tap on the piece in hand puts it down where it is shown ({s['pieces']})")
+            pg.click("#undo")
+            pg.wait_for_timeout(100)
+            check(st()["pieces"] == [] and st()["hand"] is None, "undo takes it back")
+            chip(4).click()
+        else:
+            check(False, "a tap on the piece in hand puts it down where it is shown (no piece shown)")
     chip(6).click()
     check(st()["hand"] == 6, "another chip replaces it")
     chip(6).click()
-    check(st()["hand"] is None, "a second tap on the chosen chip lets go")
+    check(st()["hand"] is None and not st().get("shown"), "a second tap on the chosen chip lets go: nothing is shown in hand")
     chip(4).click()
 
     # 2. place it on the floor

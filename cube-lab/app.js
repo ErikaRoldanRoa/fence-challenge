@@ -12,8 +12,11 @@
  * through faces, edges and corners (26 neighbours, the default);
  * ?conn=6 lets it leak through faces only, for comparison.
  *
- * A piece of the tray is "in hand" until it is placed: a mouse shows where it
- * would go, a click or tap puts it there when it fits (red when it does not).
+ * A piece of the tray is "in hand" until it is placed: it shows at once,
+ * see-through, in the middle of the floor; a mouse or the arrow keys move it
+ * to where it would go; a click or tap on the floor or a face puts it there,
+ * a tap on the piece itself puts it down where it is shown, when it fits (red
+ * when it does not).
  * A placed piece is "selected" by a tap on it or on its chip: turn and tip
  * rotate it where it stands, the pad (in the tray's place), the arrow keys
  * and a drag move it, put back returns it to the tray; refused moves flash
@@ -503,6 +506,21 @@
     return null;
   }
 
+  // Where a piece just taken from the tray shows at once: the middle of the floor (where the arrow keys start), or the
+  // free place nearest to it, on the lowest level that has one.
+  function homeSpot() {
+    var s = board().space, m = Math.floor(s / 2), best = null, bestD = Infinity;
+    for (var y = 0; y < s && !best; y++) {
+      for (var x = 0; x < s; x++) {
+        for (var z = 0; z < s; z++) {
+          var d = (x - m) * (x - m) + (z - m) * (z - m);
+          if (d < bestD && fitAt([x, y, z])) { best = [x, y, z]; bestD = d; }
+        }
+      }
+    }
+    return best || [m, 0, m];
+  }
+
   // The piece in hand, drawn in its own colour, see-through; red if blocked.
   function ghostOf(cells, bad, hue) {
     var g = new THREE.Group();
@@ -516,8 +534,10 @@
   }
 
   var dragGhost = null; // cells shown while a selected piece is dragged
+  var handShown = null; // the piece in hand as the scene shows it: its cells, and whether it fits there
   function drawGhost() {
     if (ghost) { world.remove(ghost); ghost = null; }
+    handShown = null;
     if (busy || cast) return;
     var b = board();
     if (dragGhost) {
@@ -528,6 +548,7 @@
     if (!cursor || b.hand == null) return;
     var cells = fitAt(cursor);
     ghost = cells ? ghostOf(cells, false, shapes[mode][b.hand].hue) : ghostOf([cursor], true);
+    handShown = { cells: cells || [cursor.slice()], fits: !!cells };
     world.add(ghost);
   }
 
@@ -682,6 +703,9 @@
     else if (b.hand !== i) { b.hand = i; b.orient = 0; }
     release();
     b.sel = null;
+    // A piece taken from the tray shows in the scene at once, see-through, in the middle of the floor; the pointer, the
+    // arrow keys or a tap then say where it goes.
+    cursor = b.hand != null ? homeSpot() : null;
     draw();
     if (b.hand != null) say("cu.s.chosen", { n: i + 1 });
   }
@@ -1522,9 +1546,7 @@
   }
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
-  canvas.addEventListener("pointerleave", function (e) {
-    if (e.pointerType === "mouse" && !pointers.size) { cursor = null; drawGhost(); render(); }
-  });
+  // The piece in hand stays where it is shown when the pointer leaves the scene, or passes over nothing to build on.
   canvas.addEventListener("wheel", function (e) {
     e.preventDefault();
     view.r *= Math.exp(e.deltaY * 0.0012);
@@ -1538,16 +1560,27 @@
   function hover(e) {
     if (cast || board().hand == null) return;
     var h = pick(e);
-    cursor = h ? h.next : null;
+    if (!h) return;
+    cursor = h.next;
     drawGhost();
     render();
+  }
+
+  // Whether the pointer is on the piece in hand, where the scene shows it.
+  function onHand(e) {
+    if (!ghost || !handShown) return false;
+    aim(e);
+    return ray.intersectObjects(ghost.children, false).length > 0;
   }
 
   function tap(e) {
     if (busy) { say("cu.s.busy"); return; }
     if (cast) return;
-    var b = board(), h = pick(e);
+    var b = board(), h;
     if (b.hand != null) {
+      // A tap on the piece in hand puts it down where it is shown; a tap on the floor or on a face, there.
+      if (onHand(e)) { place(false); return; }
+      h = pick(e);
       if (!h) return;
       cursor = h.next;
       place(false);
@@ -1556,6 +1589,7 @@
     }
     // While the wall is spread, taps only look.
     if (spread) return;
+    h = pick(e);
     if (h && h.piece != null) { select(h.piece); return; }
     letGo();
   }
@@ -1793,7 +1827,7 @@
     state: function () {
       var b = board(), dist = camera.position.distanceTo(view.target);
       return { play: play, room: b.room ? b.room.id : null, roomCells: b.room ? b.room.cells : null, solved: solved, busy: busy,
-        cast: cast, castGoal: castGoal, mode: mode, hand: b.hand, sel: b.sel, orient: b.orient, cursor: cursor,
+        cast: cast, castGoal: castGoal, mode: mode, hand: b.hand, sel: b.sel, orient: b.orient, cursor: cursor, shown: handShown,
         undo: b.undo.length, volume: last.volume, regions: last.regions, camR: dist, minR: view.minR, frames: frames, look: look,
         camTarget: view.target.toArray(), clash: b.sel != null && b.pieces[b.sel] ? !!b.pieces[b.sel].clash : false,
         pieces: b.pieces.map(function (p) { return { shape: p.shape, cells: p.cells }; }) };
