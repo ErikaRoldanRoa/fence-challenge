@@ -50,8 +50,11 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith(new Promise(resolve => {
       let done = false;
-      // offline: the page as last seen; the site's root falls back to the hub, any other page never seen stays unavailable
-      const fromCache = () => caches.match(req).then(r => r || (rel === '' || rel === 'index.html' ? caches.match(ROOT + 'hub/') : undefined));
+      // offline: the page as last seen, at any of its addresses (a page reads its own query); the site's root falls back to
+      // the hub, any other page never seen stays unavailable
+      const fromCache = () => caches.match(req)
+        .then(r => r || caches.match(req, { ignoreSearch: true }))
+        .then(r => r || (rel === '' || rel === 'index.html' ? caches.match(ROOT + 'hub/') : undefined));
       const timer = setTimeout(() => fromCache().then(r => { if (r && !done) { done = true; resolve(r); } }), 3000);
       fetch(req).then(res => { clearTimeout(timer); keep(req, res); if (!done) { done = true; resolve(res); } })
         .catch(() => { clearTimeout(timer); fromCache().then(r => { if (!done) { done = true; resolve(r || Response.error()); } }); });

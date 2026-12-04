@@ -3,7 +3,8 @@
 Checks, each with its negative control:
   1. it controls /fence-challenge/ and nothing else (a page at /other/ stays uncontrolled);
   2. another site's cache survives its activation, and its own old cache is removed;
-  3. the hub opens offline once visited; a lab never visited does not;
+  3. the hub opens offline once visited; a lab visited at one address opens offline at another of its addresses (the
+     hub's cards add ?from=hub), reading its own query; a lab never visited does not;
   4. the live contest and feedback pages are never in its caches (cigales/version.txt);
   5. a new version takes over with no prompt and no tap.
 Every page that registers it also links the manifest, whose start is the hub.
@@ -95,6 +96,9 @@ def main():
                                      .then(all => all.flat().map(r => r.url).filter(u => u.includes('/cigales/')))""")
             if stored:
                 fails.append(f'the contest pages are never cached by the worker (found {stored[:2]})')
+            pg.goto(base + '/fence-challenge/square-lab/')   # seen from the missions page, without the hub's query
+            pg.wait_for_load_state('networkidle')
+            pg.wait_for_timeout(800)
             # offline for real: the server stops (Chromium's offline switch does not reach the service worker's own fetches)
             srv.shutdown(); srv.server_close()
             off = ctx.new_page()
@@ -104,6 +108,15 @@ def main():
                     fails.append('the hub opens offline once visited')
             except Exception:
                 fails.append('the hub opens offline once visited')
+            seen = ctx.new_page()
+            try:
+                seen.goto(base + '/fence-challenge/square-lab/?from=hub', timeout=8000)
+                seen.wait_for_timeout(800)
+                house = seen.evaluate("(() => { const a = document.querySelector('a[data-i18n-title=\"sq.allLabs\"]'); return a && a.getAttribute('href'); })()")
+                if house != '../hub/':
+                    fails.append(f'a lab seen from the missions page opens offline from the hub, its house leading back there (house {house})')
+            except Exception as e:
+                fails.append(f'a lab seen from the missions page opens offline from the hub ({str(e)[:80]})')
             lab = ctx.new_page()
             try:
                 r = lab.goto(base + '/fence-challenge/limit-shape-lab/', timeout=8000)
